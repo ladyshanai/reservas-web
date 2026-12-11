@@ -1,0 +1,165 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm, useWatch } from 'react-hook-form'
+import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
+import { formatLongDate, formatTime } from '../../../shared/format/dates'
+import {
+  Alert,
+  Button,
+  CheckboxField,
+  RadioGroupField,
+  TextAreaField,
+  TextField,
+} from '../../../shared/ui'
+import type { Slot } from '../../catalog'
+import { useCreateParcel } from '../hooks/useParcels'
+import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../labels'
+import { parseAmount } from '../../../shared/forms/fieldRules'
+import { parcelSchema, type ParcelFormValues } from '../schemas'
+import type { Parcel } from '../types'
+
+export interface ParcelFormProps {
+  readonly slot: Slot
+  /** Pre-fills "who hands it over" with the logged-in customer. */
+  readonly customerName: string
+  readonly onRequested: (parcel: Parcel) => void
+}
+
+const TYPE_OPTIONS = Object.entries(PARCEL_TYPE_LABELS).map(([value, label]) => ({ value, label }))
+const SIZE_OPTIONS = Object.entries(PARCEL_SIZE_LABELS).map(([value, label]) => ({ value, label }))
+
+const SERVER_FIELDS = [
+  'type',
+  'size',
+  'description',
+  'originAddress',
+  'destinationAddress',
+  'declaredAmount',
+  'senderName',
+  'senderPhone',
+  'recipientName',
+  'recipientPhone',
+] as const
+
+export function ParcelForm({ slot, customerName, onRequested }: ParcelFormProps) {
+  const createParcel = useCreateParcel()
+  const {
+    register,
+    handleSubmit,
+    setError,
+    control,
+    formState: { errors },
+  } = useForm<ParcelFormValues>({
+    resolver: zodResolver(parcelSchema),
+    defaultValues: {
+      type: 'SHIPMENT',
+      description: '',
+      originAddress: '',
+      destinationAddress: '',
+      cashEnvelope: false,
+      declaredAmount: '',
+      senderName: customerName,
+      senderPhone: '',
+      recipientName: '',
+      recipientPhone: '',
+    },
+  })
+  const cashEnvelope = useWatch({ control, name: 'cashEnvelope' })
+
+  const onSubmit = handleSubmit(({ declaredAmount, ...values }) => {
+    createParcel.mutate(
+      {
+        ...values,
+        slotId: slot.id,
+        // The backend rejects an amount on a parcel that is not a cash envelope.
+        declaredAmount: values.cashEnvelope ? parseAmount(declaredAmount) : undefined,
+      },
+      {
+        onSuccess: onRequested,
+        onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
+      },
+    )
+  })
+
+  return (
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <h2 className="text-lg font-bold">
+        Paquete para el {formatLongDate(slot.date)}, {formatTime(slot.departureTime)}
+      </h2>
+      {createParcel.isError && <Alert tone="error">{createParcel.error.message}</Alert>}
+      <RadioGroupField
+        legend="¿Qué necesitás?"
+        options={TYPE_OPTIONS}
+        error={errors.type?.message}
+        {...register('type')}
+      />
+      <RadioGroupField
+        legend="Tamaño aproximado"
+        options={SIZE_OPTIONS}
+        error={errors.size?.message}
+        {...register('size')}
+      />
+      <TextAreaField
+        label="¿Qué es?"
+        hint="Por ejemplo: caja con ropa, documentos, repuesto."
+        maxLength={500}
+        error={errors.description?.message}
+        {...register('description')}
+      />
+      <TextField
+        label="Dirección de origen"
+        error={errors.originAddress?.message}
+        {...register('originAddress')}
+      />
+      <TextField
+        label="Dirección de destino"
+        error={errors.destinationAddress?.message}
+        {...register('destinationAddress')}
+      />
+      <CheckboxField
+        label="Es un sobre con dinero"
+        hint="Si lo marcás, indicá el monto que lleva."
+        {...register('cashEnvelope')}
+      />
+      {cashEnvelope && (
+        <TextField
+          label="Monto del sobre"
+          inputMode="decimal"
+          error={errors.declaredAmount?.message}
+          {...register('declaredAmount')}
+        />
+      )}
+      <TextField
+        label="Quién entrega"
+        autoComplete="name"
+        error={errors.senderName?.message}
+        {...register('senderName')}
+      />
+      <TextField
+        label="Teléfono de quien entrega"
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        error={errors.senderPhone?.message}
+        {...register('senderPhone')}
+      />
+      <TextField
+        label="Quién recibe"
+        error={errors.recipientName?.message}
+        {...register('recipientName')}
+      />
+      <TextField
+        label="Teléfono de quien recibe"
+        type="tel"
+        inputMode="tel"
+        error={errors.recipientPhone?.message}
+        {...register('recipientPhone')}
+      />
+      <p className="text-sm text-slate-600">
+        La empresa te va a pasar el precio. Después de pedirlo vas a poder agregar fotos.
+      </p>
+      <Button type="submit" isLoading={createParcel.isPending}>
+        Pedir cotización
+      </Button>
+    </form>
+  )
+}

@@ -1,0 +1,43 @@
+import type { BookingStatus } from '../../shared/booking/bookingStatus'
+
+/** SHIPMENT: the customer sends something. PICKUP: the company collects it for the customer. */
+export type ParcelType = 'SHIPMENT' | 'PICKUP'
+export type ParcelSize = 'SMALL' | 'MEDIUM' | 'LARGE'
+
+export interface Parcel {
+  readonly id: number
+  readonly bookingId: number
+  readonly status: BookingStatus
+  readonly type: ParcelType
+  readonly date: string
+  readonly departureTime: string
+  readonly route: string
+  readonly originAddress: string
+  readonly destinationAddress: string
+  readonly description: string
+  readonly size: ParcelSize
+  readonly cashEnvelope: boolean
+  readonly declaredAmount: number | null
+  readonly senderName: string
+  readonly senderPhone: string
+  readonly recipientName: string
+  readonly recipientPhone: string
+  /** Set once the company quotes. */
+  readonly quotedPrice: number | null
+  readonly photoIds: readonly number[]
+}
+
+export interface NewParcel {
+  readonly slotId: number
+  readonly type: ParcelType
+  readonly originAddress: string
+  readonly destinationAddress: string
+  readonly description: string
+  readonly size: ParcelSize
+  readonly cashEnvelope: boolean
+  readonly declaredAmount?: number
+  readonly senderName: string
+  readonly senderPhone: string
+  readonly recipientName: string
+  readonly recipientPhone: string
+}
