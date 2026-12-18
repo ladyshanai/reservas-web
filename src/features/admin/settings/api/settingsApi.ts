@@ -35,7 +35,7 @@ export function getRateHistory(offeringId: number, signal?: AbortSignal): Promis
 
 export function createRate(
   offeringId: number,
-  rate: { readonly amount: number; readonly validFrom: string },
+  rate: { readonly variant: string; readonly amount: number; readonly validFrom: string },
 ): Promise<Rate> {
   return apiRequest<Rate>(`${BASE}/offerings/${offeringId}/rates`, { method: 'POST', body: rate })
 }

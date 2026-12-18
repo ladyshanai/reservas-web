@@ -20,6 +20,8 @@ export interface NewBlockedPeriod {
 
 export interface Rate {
   readonly id: number
+  /** STANDARD, or the parcel size the base price is for. */
+  readonly variant: string
   readonly amount: number
   readonly currency: string
   readonly validFrom: string

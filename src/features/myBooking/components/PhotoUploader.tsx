@@ -1,16 +1,17 @@
 import { useId, useState, type ChangeEvent } from 'react'
+import type { BookingAccess } from '../../../shared/booking/types'
 import { Alert } from '../../../shared/ui'
-import { useUploadParcelPhotos } from '../hooks/useParcels'
-import { MAX_PHOTOS_PER_PARCEL, photoError } from '../photoRules'
+import { MAX_PHOTOS_PER_PARCEL, photoError } from '../../parcels'
+import { useUploadParcelPhotos } from '../hooks/useMyBooking'
 
 export interface PhotoUploaderProps {
-  readonly parcelId: number
+  readonly access: BookingAccess
   readonly currentCount: number
 }
 
-export function PhotoUploader({ parcelId, currentCount }: PhotoUploaderProps) {
+export function PhotoUploader({ access, currentCount }: PhotoUploaderProps) {
   const inputId = useId()
-  const upload = useUploadParcelPhotos(parcelId)
+  const upload = useUploadParcelPhotos(access)
   const [validationError, setValidationError] = useState<string | null>(null)
   const remaining = MAX_PHOTOS_PER_PARCEL - currentCount
 

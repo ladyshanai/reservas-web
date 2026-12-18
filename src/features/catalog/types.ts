@@ -18,8 +18,12 @@ export interface Slot {
   readonly freeSeats: number
 }
 
-/** Price per seat starting on `validFrom`. */
+/**
+ * Price starting on `validFrom`, for one option of the offering: STANDARD, or a parcel size
+ * (where it is a base price, the company quotes each parcel).
+ */
 export interface OfferingRate {
+  readonly variant: string
   readonly amount: number
   readonly currency: string
   readonly validFrom: string

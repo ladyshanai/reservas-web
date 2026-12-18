@@ -46,3 +46,14 @@ const MONTH_YEAR = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'nume
 export function formatMonthYear(isoDate: string): string {
   return MONTH_YEAR.format(parseIsoDate(isoDate))
 }
+
+const CLOCK = new Intl.DateTimeFormat('es-AR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+/** Moment with time zone ("2026-12-14T15:30:00Z") as local clock time: "12:30". */
+export function formatClockTime(isoInstant: string): string {
+  return CLOCK.format(new Date(isoInstant))
+}

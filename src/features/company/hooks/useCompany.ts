@@ -7,7 +7,7 @@ export function useCompany() {
   const slug = getCompanySlug()
   return useQuery({
     queryKey: ['company', slug],
-    queryFn: ({ signal }) => getPublicCompany(slug, signal),
+    queryFn: ({ signal }) => getPublicCompany(signal),
     staleTime: 5 * 60_000,
   })
 }

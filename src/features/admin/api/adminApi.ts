@@ -74,16 +74,6 @@ export function getAdminExclusiveTrips(
   })
 }
 
-export function quoteExclusiveTrip(
-  tripId: number,
-  quote: { readonly price: number; readonly agreedTime: string },
-): Promise<AdminExclusiveTrip> {
-  return apiRequest<AdminExclusiveTrip>(`${BASE}/exclusive-trips/${tripId}/quote`, {
-    method: 'PUT',
-    body: quote,
-  })
-}
-
 export function changeExclusiveTripStatus(
   tripId: number,
   status: AdminTripStatus,

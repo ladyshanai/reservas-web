@@ -12,12 +12,12 @@ export function useOfferings() {
   })
 }
 
-/** Offerings booked per departure at a fixed price (door to door). */
-export function useFixedPriceOfferings() {
+/** Active offerings of one kind (see OFFERING_CODES), e.g. the door to door ones. */
+export function useOfferingsWithCode(code: string) {
   return useQuery({
     queryKey: catalogKeys.offerings,
     queryFn: ({ signal }) => getOfferings(signal),
-    select: (offerings) => offerings.filter((offering) => offering.pricingMode === 'FIXED'),
+    select: (offerings) => offerings.filter((offering) => offering.code === code),
   })
 }
 

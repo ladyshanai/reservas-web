@@ -8,7 +8,6 @@ import {
   getAdminExclusiveTrips,
   getAdminParcels,
   getAgenda,
-  quoteExclusiveTrip,
   quoteParcel,
   reopenParcelIntake,
 } from '../api/adminApi'
@@ -69,12 +68,6 @@ export function useQuoteParcel(parcelId: number) {
 
 export function useChangeParcelStatus(parcelId: number) {
   return useAdminMutation((status: AdminParcelStatus) => changeParcelStatus(parcelId, status))
-}
-
-export function useQuoteExclusiveTrip(tripId: number) {
-  return useAdminMutation((quote: { price: number; agreedTime: string }) =>
-    quoteExclusiveTrip(tripId, quote),
-  )
 }
 
 export function useChangeExclusiveTripStatus(tripId: number) {

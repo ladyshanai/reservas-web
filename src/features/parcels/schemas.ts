@@ -1,11 +1,6 @@
 import { z } from 'zod'
+import { customerSchema, phoneField as phone } from '../../shared/forms/customer'
 import { isValidAmount, requiredText } from '../../shared/forms/fieldRules'
-
-// Same rules as the backend (CreateParcelRequest).
-const PHONE_PATTERN = /^[0-9 +()-]{8,30}$/
-
-const phone = (message: string) =>
-  z.string().trim().min(1, message).regex(PHONE_PATTERN, 'El teléfono no es válido')
 
 export const parcelSchema = z
   .object({
@@ -20,6 +15,7 @@ export const parcelSchema = z
     senderPhone: phone('El teléfono de quien entrega es obligatorio'),
     recipientName: requiredText('El nombre de quien recibe es obligatorio', 100),
     recipientPhone: phone('El teléfono de quien recibe es obligatorio'),
+    customer: customerSchema,
   })
   .superRefine((values, context) => {
     if (!values.cashEnvelope) {

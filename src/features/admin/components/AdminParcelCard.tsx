@@ -2,15 +2,18 @@ import { StatusBadge } from '../../../shared/booking/StatusBadge'
 import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { Alert, Button, Card, ConfirmButton } from '../../../shared/ui'
-import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, ParcelPhotos } from '../../parcels'
+import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, useParcelBasePrices } from '../../parcels'
+import { ParcelPhotos } from './ParcelPhotos'
 import { useChangeParcelStatus } from '../hooks/useAdmin'
 import type { AdminParcel } from '../types'
+import { BookingCode } from './BookingCode'
 import { CustomerContact } from './CustomerContact'
 import { ParcelQuoteForm } from './ParcelQuoteForm'
 
 export function AdminParcelCard({ item }: { readonly item: AdminParcel }) {
   const { parcel, customer } = item
   const changeStatus = useChangeParcelStatus(parcel.id)
+  const basePrice = useParcelBasePrices().priceOn(parcel.date, parcel.size)
   const isPendingQuote = parcel.status === 'REQUESTED' || parcel.status === 'QUOTED'
   const title = `${PARCEL_TYPE_LABELS[parcel.type]} de ${customer.name}`
 
@@ -27,6 +30,7 @@ export function AdminParcelCard({ item }: { readonly item: AdminParcel }) {
           {formatLongDate(parcel.date)}, {formatTime(parcel.departureTime)} · {parcel.route}
         </p>
         <CustomerContact customer={customer} />
+        <BookingCode code={parcel.bookingCode} />
         <p className="text-slate-600">{parcel.description}</p>
         <p className="text-slate-600">
           {parcel.originAddress} → {parcel.destinationAddress}
@@ -50,7 +54,12 @@ export function AdminParcelCard({ item }: { readonly item: AdminParcel }) {
         {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
         {isPendingQuote && (
           <>
-            <ParcelQuoteForm parcelId={parcel.id} currentPrice={parcel.quotedPrice} />
+            <ParcelQuoteForm
+              key={basePrice}
+              parcelId={parcel.id}
+              currentPrice={parcel.quotedPrice}
+              basePrice={basePrice}
+            />
             <ConfirmButton
               label="Rechazar pedido"
               question="¿Seguro que querés rechazar este pedido?"

@@ -1,7 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import type { CreatedBooking } from '../../../shared/booking/types'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
+import {
+  CUSTOMER_SERVER_FIELDS,
+  EMPTY_CUSTOMER,
+  toNewCustomer,
+} from '../../../shared/forms/customer'
+import { CustomerFields } from '../../../shared/forms/CustomerFields'
 import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { Alert, Button, TextField } from '../../../shared/ui'
@@ -12,16 +19,21 @@ import {
   type DoorToDoorBookingFormValues,
 } from '../schemas'
 import type { OfferingRate, Slot } from '../../catalog'
-import type { Booking } from '../types'
 
 export interface DoorToDoorBookingFormProps {
   readonly slot: Slot
   /** Rate in force on the slot date; without it the backend rejects the booking. */
   readonly rate: OfferingRate | null
-  readonly onBooked: (booking: Booking) => void
+  readonly onBooked: (created: CreatedBooking) => void
 }
 
-const SERVER_FIELDS = ['seats', 'originAddress', 'destinationAddress', 'flightCode'] as const
+const SERVER_FIELDS = [
+  'seats',
+  'originAddress',
+  'destinationAddress',
+  'flightCode',
+  ...CUSTOMER_SERVER_FIELDS,
+] as const
 
 export function DoorToDoorBookingForm({ slot, rate, onBooked }: DoorToDoorBookingFormProps) {
   const createBooking = useCreateDoorToDoorBooking()
@@ -34,16 +46,27 @@ export function DoorToDoorBookingForm({ slot, rate, onBooked }: DoorToDoorBookin
     formState: { errors },
   } = useForm<DoorToDoorBookingFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { seats: 1, originAddress: '', destinationAddress: '', flightCode: '' },
+    defaultValues: {
+      seats: 1,
+      originAddress: '',
+      destinationAddress: '',
+      flightCode: '',
+      customer: EMPTY_CUSTOMER,
+    },
   })
 
   const seats = useWatch({ control, name: 'seats' })
   const maxSeats = Math.min(slot.freeSeats, MAX_SEATS_PER_BOOKING)
   const total = rate && Number.isInteger(seats) && seats > 0 ? rate.amount * seats : null
 
-  const onSubmit = handleSubmit(({ flightCode, ...values }) => {
+  const onSubmit = handleSubmit(({ flightCode, customer, ...values }) => {
     createBooking.mutate(
-      { slotId: slot.id, ...values, flightCode: flightCode || undefined },
+      {
+        slotId: slot.id,
+        ...values,
+        flightCode: flightCode || undefined,
+        customer: toNewCustomer(customer),
+      },
       {
         onSuccess: onBooked,
         onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
@@ -94,11 +117,12 @@ export function DoorToDoorBookingForm({ slot, rate, onBooked }: DoorToDoorBookin
         error={errors.flightCode?.message}
         {...register('flightCode')}
       />
+      <CustomerFields register={register} errors={errors} />
       <p className="text-lg font-semibold" aria-live="polite">
         Total: {total === null ? '—' : formatMoney(total, rate.currency)}
       </p>
       <Button type="submit" isLoading={createBooking.isPending}>
-        Confirmar reserva
+        Reservar y pagar
       </Button>
     </form>
   )

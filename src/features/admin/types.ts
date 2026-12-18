@@ -1,13 +1,7 @@
 import type { BookingStatus } from '../../shared/booking/bookingStatus'
+import type { CustomerContact } from '../../shared/booking/types'
 import type { ExclusiveTrip } from '../exclusiveTrips'
 import type { Parcel } from '../parcels'
-
-/** Who made a request, so the company can call the customer. */
-export interface CustomerSummary {
-  readonly id: number
-  readonly name: string
-  readonly phone: string
-}
 
 export type SlotStatus = 'ACTIVE' | 'CANCELLED'
 
@@ -22,20 +16,21 @@ export interface AdminSlot {
 }
 
 export interface AdminParcel {
-  readonly customer: CustomerSummary
+  readonly customer: CustomerContact
   readonly parcel: Parcel
 }
 
 export interface AdminExclusiveTrip {
-  readonly customer: CustomerSummary
+  readonly customer: CustomerContact
   readonly trip: ExclusiveTrip
 }
 
 export interface AgendaPassenger {
   readonly bookingId: number
+  readonly bookingCode: string
   readonly status: BookingStatus
   readonly seats: number
-  readonly customer: CustomerSummary
+  readonly customer: CustomerContact
   readonly originAddress: string
   readonly destinationAddress: string
   readonly flightCode: string | null
@@ -59,6 +54,7 @@ export interface Agenda {
 /** A booking cancelled together with its departure: Carlos calls these customers. */
 export interface AffectedBooking {
   readonly bookingId: number
+  readonly bookingCode: string
   readonly offeringName: string
   readonly date: string
   readonly departureTime: string | null

@@ -1,4 +1,5 @@
-export type Role = 'CUSTOMER' | 'ADMIN'
+/** Customers have no account: only the company logs in. */
+export type Role = 'ADMIN'
 
 export interface CurrentUser {
   readonly id: number
@@ -9,9 +10,4 @@ export interface CurrentUser {
 export interface LoginCredentials {
   readonly phone: string
   readonly password: string
-}
-
-export interface Registration extends LoginCredentials {
-  readonly name: string
-  readonly email?: string
 }

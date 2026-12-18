@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { customerSchema } from '../../shared/forms/customer'
 import { optionalFlightCode, requiredText } from '../../shared/forms/fieldRules'
 
 /** Backend limit (CreateDoorToDoorBookingRequest). */
@@ -15,7 +16,8 @@ export function doorToDoorBookingSchema(freeSeats: number) {
     originAddress: requiredText('La dirección de origen es obligatoria', 200),
     destinationAddress: requiredText('La dirección de destino es obligatoria', 200),
     flightCode: optionalFlightCode,
+    customer: customerSchema,
   })
 }
 
-export type DoorToDoorBookingFormValues = z.infer<ReturnType<typeof doorToDoorBookingSchema>>
+export type DoorToDoorBookingFormValues = z.input<ReturnType<typeof doorToDoorBookingSchema>>

@@ -16,76 +16,39 @@ import {
   SchedulesTab,
   SettingsLayout,
 } from '../features/admin'
-import {
-  LOGIN_PATH,
-  LoginPage,
-  REGISTER_PATH,
-  RedirectIfAuthenticated,
-  RegisterPage,
-  RequireAuth,
-} from '../features/auth'
-import {
-  MY_BOOKINGS_PATH,
-  MyBookingsPage,
-  NEW_BOOKING_PATH,
-  NewBookingPage,
-} from '../features/bookings'
+import { LOGIN_PATH, LoginPage, RedirectIfAuthenticated, RequireAuth } from '../features/auth'
+import { NEW_BOOKING_PATH, NewBookingPage } from '../features/bookings'
 import { NEW_EXCLUSIVE_TRIP_PATH, NewExclusiveTripPage } from '../features/exclusiveTrips'
+import {
+  BOOKING_CONFIRMED_PATH,
+  BookingConfirmationPage,
+  MY_BOOKING_PATH,
+  MyBookingPage,
+} from '../features/myBooking'
 import { NEW_PARCEL_PATH, NewParcelPage } from '../features/parcels'
-import { HomeByRole } from './HomeByRole'
+import { PAYMENT_RESULT_PATH, PaymentResultPage } from '../features/payments'
+import { LandingPage } from '../features/customer/LandingPage'
 import { RootLayout } from './RootLayout'
 
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
     children: [
+      // Public layer: anyone books and looks up a booking, without an account.
+      { path: '/', element: <LandingPage /> },
+      { path: NEW_BOOKING_PATH, element: <NewBookingPage /> },
+      { path: NEW_PARCEL_PATH, element: <NewParcelPage /> },
+      { path: NEW_EXCLUSIVE_TRIP_PATH, element: <NewExclusiveTripPage /> },
+      { path: BOOKING_CONFIRMED_PATH, element: <BookingConfirmationPage /> },
+      { path: PAYMENT_RESULT_PATH, element: <PaymentResultPage /> },
+      { path: MY_BOOKING_PATH, element: <MyBookingPage /> },
+      // Admin layer: only the company, with its login.
       {
         path: LOGIN_PATH,
         element: (
           <RedirectIfAuthenticated>
             <LoginPage />
           </RedirectIfAuthenticated>
-        ),
-      },
-      {
-        path: REGISTER_PATH,
-        element: (
-          <RedirectIfAuthenticated>
-            <RegisterPage />
-          </RedirectIfAuthenticated>
-        ),
-      },
-      { path: '/', element: <HomeByRole /> },
-      {
-        path: NEW_BOOKING_PATH,
-        element: (
-          <RequireAuth>
-            <NewBookingPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: NEW_PARCEL_PATH,
-        element: (
-          <RequireAuth>
-            <NewParcelPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: NEW_EXCLUSIVE_TRIP_PATH,
-        element: (
-          <RequireAuth>
-            <NewExclusiveTripPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: MY_BOOKINGS_PATH,
-        element: (
-          <RequireAuth>
-            <MyBookingsPage />
-          </RequireAuth>
         ),
       },
       {

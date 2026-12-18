@@ -5,6 +5,7 @@ import { useCancelSlot, useParcelIntake } from '../hooks/useAdmin'
 import type { AgendaSlot } from '../types'
 import { AdminParcelCard } from './AdminParcelCard'
 import { AffectedBookingsList } from './AffectedBookingsList'
+import { BookingCode } from './BookingCode'
 import { CustomerContact } from './CustomerContact'
 
 /** One departure of the day: passengers, parcels and the company's actions on it. */
@@ -32,6 +33,7 @@ export function AgendaSlotCard({ item }: { readonly item: AgendaSlot }) {
             {passengers.map((passenger) => (
               <li key={passenger.bookingId} className="rounded-lg border border-slate-200 p-2">
                 <CustomerContact customer={passenger.customer} label="Pasajero" />
+                <BookingCode code={passenger.bookingCode} />
                 <p className="text-slate-600">
                   {passenger.seats === 1 ? '1 lugar' : `${passenger.seats} lugares`} ·{' '}
                   {BOOKING_STATUS_LABELS[passenger.status]}

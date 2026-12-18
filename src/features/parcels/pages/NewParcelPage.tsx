@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { noticeState } from '../../../shared/routing/notice'
-import { MY_BOOKINGS_PATH } from '../../../shared/routing/paths'
+import { confirmationState } from '../../../shared/booking/confirmation'
+import { BOOKING_CONFIRMED_PATH } from '../../../shared/routing/paths'
 import { Alert, Card } from '../../../shared/ui'
-import { useCurrentUser } from '../../auth'
 import { SlotPicker, useUpcomingRange } from '../../catalog'
 import { ParcelForm } from '../components/ParcelForm'
 import { useParcelSlots } from '../hooks/useParcels'
@@ -13,7 +12,6 @@ const DAYS_AHEAD = 14
 
 export function NewParcelPage() {
   const navigate = useNavigate()
-  const { data: user } = useCurrentUser()
   const [selectedSlotId, setSelectedSlotId] = useState<number | null>(null)
   const range = useUpcomingRange(DAYS_AHEAD)
   const slots = useParcelSlots(range.from, range.to)
@@ -45,11 +43,11 @@ export function NewParcelPage() {
           <ParcelForm
             key={currentSlot.id}
             slot={currentSlot}
-            customerName={user?.name ?? ''}
-            onRequested={() =>
-              navigate(MY_BOOKINGS_PATH, {
-                state: noticeState(
-                  'Pedido enviado. Ya podés agregar fotos del paquete mientras esperás la cotización.',
+            onRequested={(created) =>
+              navigate(BOOKING_CONFIRMED_PATH, {
+                state: confirmationState(
+                  created,
+                  'La empresa te va a pasar el precio. Mientras tanto podés agregar fotos del paquete desde Mi reserva.',
                 ),
               })
             }

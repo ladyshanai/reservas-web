@@ -1,6 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
+import type { CreatedBooking } from '../../../shared/booking/types'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
+import {
+  CUSTOMER_SERVER_FIELDS,
+  EMPTY_CUSTOMER,
+  toNewCustomer,
+} from '../../../shared/forms/customer'
+import { CustomerFields } from '../../../shared/forms/CustomerFields'
 import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import {
   Alert,
@@ -13,15 +20,13 @@ import {
 import type { Slot } from '../../catalog'
 import { useCreateParcel } from '../hooks/useParcels'
 import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../labels'
+import { BasePrices } from './BasePrices'
 import { parseAmount } from '../../../shared/forms/fieldRules'
 import { parcelSchema, type ParcelFormValues } from '../schemas'
-import type { Parcel } from '../types'
 
 export interface ParcelFormProps {
   readonly slot: Slot
-  /** Pre-fills "who hands it over" with the logged-in customer. */
-  readonly customerName: string
-  readonly onRequested: (parcel: Parcel) => void
+  readonly onRequested: (created: CreatedBooking) => void
 }
 
 const TYPE_OPTIONS = Object.entries(PARCEL_TYPE_LABELS).map(([value, label]) => ({ value, label }))
@@ -38,9 +43,10 @@ const SERVER_FIELDS = [
   'senderPhone',
   'recipientName',
   'recipientPhone',
+  ...CUSTOMER_SERVER_FIELDS,
 ] as const
 
-export function ParcelForm({ slot, customerName, onRequested }: ParcelFormProps) {
+export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
   const createParcel = useCreateParcel()
   const {
     register,
@@ -57,18 +63,20 @@ export function ParcelForm({ slot, customerName, onRequested }: ParcelFormProps)
       destinationAddress: '',
       cashEnvelope: false,
       declaredAmount: '',
-      senderName: customerName,
+      senderName: '',
       senderPhone: '',
       recipientName: '',
       recipientPhone: '',
+      customer: EMPTY_CUSTOMER,
     },
   })
   const cashEnvelope = useWatch({ control, name: 'cashEnvelope' })
 
-  const onSubmit = handleSubmit(({ declaredAmount, ...values }) => {
+  const onSubmit = handleSubmit(({ declaredAmount, customer, ...values }) => {
     createParcel.mutate(
       {
         ...values,
+        customer: toNewCustomer(customer),
         slotId: slot.id,
         // The backend rejects an amount on a parcel that is not a cash envelope.
         declaredAmount: values.cashEnvelope ? parseAmount(declaredAmount) : undefined,
@@ -98,6 +106,7 @@ export function ParcelForm({ slot, customerName, onRequested }: ParcelFormProps)
         error={errors.size?.message}
         {...register('size')}
       />
+      <BasePrices date={slot.date} />
       <TextAreaField
         label="¿Qué es?"
         hint="Por ejemplo: caja con ropa, documentos, repuesto."
@@ -154,8 +163,9 @@ export function ParcelForm({ slot, customerName, onRequested }: ParcelFormProps)
         error={errors.recipientPhone?.message}
         {...register('recipientPhone')}
       />
+      <CustomerFields register={register} errors={errors} />
       <p className="text-sm text-slate-600">
-        La empresa te va a pasar el precio. Después de pedirlo vas a poder agregar fotos.
+        La empresa te va a pasar el precio final. Después de pedirlo vas a poder agregar fotos.
       </p>
       <Button type="submit" isLoading={createParcel.isPending}>
         Pedir cotización

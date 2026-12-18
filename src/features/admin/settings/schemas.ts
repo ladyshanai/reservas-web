@@ -27,6 +27,7 @@ export function blockedPeriodSchema(today: string) {
 
 export function rateSchema(today: string) {
   return z.object({
+    variant: z.string().min(1, 'Elegí el tamaño'),
     amount: z
       .string()
       .refine(isValidAmount, 'Indicá un precio mayor a cero, con hasta 2 decimales'),

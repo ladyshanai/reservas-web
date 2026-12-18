@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { customerSchema } from '../../shared/forms/customer'
 import { optionalFlightCode, requiredText } from '../../shared/forms/fieldRules'
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -16,7 +17,8 @@ export function exclusiveTripSchema(maxPassengers: number) {
     originAddress: requiredText('La dirección de origen es obligatoria', 200),
     destinationAddress: requiredText('La dirección de destino es obligatoria', 200),
     flightCode: optionalFlightCode,
+    customer: customerSchema,
   })
 }
 
-export type ExclusiveTripFormValues = z.infer<ReturnType<typeof exclusiveTripSchema>>
+export type ExclusiveTripFormValues = z.input<ReturnType<typeof exclusiveTripSchema>>

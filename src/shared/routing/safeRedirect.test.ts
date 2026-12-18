@@ -12,4 +12,8 @@ describe('safeRedirectPath', () => {
       expect(safeRedirectPath(target)).toBe('/')
     },
   )
+
+  it('uses the given fallback for unsafe targets', () => {
+    expect(safeRedirectPath('//evil.com', '/admin')).toBe('/admin')
+  })
 })

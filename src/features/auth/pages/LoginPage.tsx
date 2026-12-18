@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
+import { ADMIN_PATH } from '../../../shared/routing/paths'
 import { redirectTargetFrom } from '../../../shared/routing/safeRedirect'
 import { Alert, Button, Card, TextField } from '../../../shared/ui'
 import { useLogin } from '../hooks/useAuthMutations'
-import { REGISTER_PATH } from '../paths'
 import { loginSchema, type LoginFormValues } from '../schemas'
 
 export function LoginPage() {
@@ -24,14 +24,15 @@ export function LoginPage() {
 
   const onSubmit = handleSubmit((values) => {
     login.mutate(values, {
-      onSuccess: () => navigate(redirectTargetFrom(location.state), { replace: true }),
+      onSuccess: () => navigate(redirectTargetFrom(location.state, ADMIN_PATH), { replace: true }),
       onError: (error) => applyFieldErrors(error, ['phone', 'password'], setError),
     })
   })
 
   return (
     <Card>
-      <h1 className="mb-4 text-xl font-bold">Ingresar</h1>
+      <h1 className="text-xl font-bold">Ingresar</h1>
+      <p className="mb-4 text-slate-600">Acceso para la empresa.</p>
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
         {login.isError && <Alert tone="error">{login.error.message}</Alert>}
         <TextField
@@ -53,16 +54,6 @@ export function LoginPage() {
           Ingresar
         </Button>
       </form>
-      <p className="mt-4 text-center text-sm">
-        ¿No tenés cuenta?{' '}
-        <Link
-          to={REGISTER_PATH}
-          state={location.state}
-          className="font-semibold text-brand underline"
-        >
-          Creá una
-        </Link>
-      </p>
     </Card>
   )
 }

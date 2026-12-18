@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
 import { classNames } from '../../../shared/ui/classNames'
-import { LogoutButton } from '../../auth'
 import { ADMIN_EXCLUSIVE_TRIPS_PATH, ADMIN_PARCELS_PATH, ADMIN_PATH } from '../paths'
 import { SETTINGS_PATH } from '../settings/paths'
 
@@ -15,7 +14,7 @@ const LINKS = [
 export function AdminLayout() {
   return (
     <div className="flex flex-col gap-4">
-      <nav aria-label="Panel de administración" className="flex flex-wrap items-center gap-2">
+      <nav aria-label="Panel de administración" className="flex flex-wrap gap-2">
         {LINKS.map((link) => (
           <NavLink
             key={link.to}
@@ -32,9 +31,6 @@ export function AdminLayout() {
             {link.label}
           </NavLink>
         ))}
-        <div className="ml-auto">
-          <LogoutButton />
-        </div>
       </nav>
       <Outlet />
     </div>

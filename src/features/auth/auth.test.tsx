@@ -7,7 +7,6 @@ import {
   admin,
   anonymous,
   csrfHandler,
-  customer,
   emptyAgenda,
   loggedInAs,
   problem,
@@ -16,13 +15,13 @@ import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
 describe('authentication', () => {
-  it('sends anonymous users from a private page to the login page', async () => {
+  it('sends anonymous users from the admin panel to the login page', async () => {
     server.use(anonymous)
 
-    const { router } = renderApp('/mis-reservas')
+    const { router } = renderApp('/admin/paquetes')
 
     expect(await screen.findByRole('heading', { name: 'Ingresar' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/ingresar')
+    expect(router.state.location.pathname).toBe('/admin/ingresar')
   })
 
   it('logs in with the company slug and CSRF token, then goes back to the requested page', async () => {
@@ -64,7 +63,7 @@ describe('authentication', () => {
       http.post(`${API}/sessions`, () => problem(401, 'Teléfono o contraseña incorrectos.')),
     )
     const user = userEvent.setup()
-    renderApp('/ingresar')
+    renderApp('/admin/ingresar')
 
     await user.type(await screen.findByLabelText('Teléfono'), '2474 123456')
     await user.type(screen.getByLabelText('Contraseña'), 'wrong-pass')
@@ -76,7 +75,7 @@ describe('authentication', () => {
   it('validates the form before calling the backend', async () => {
     server.use(anonymous)
     const user = userEvent.setup()
-    renderApp('/ingresar')
+    renderApp('/admin/ingresar')
 
     await user.click(await screen.findByRole('button', { name: 'Ingresar' }))
 
@@ -88,87 +87,28 @@ describe('authentication', () => {
     server.use(
       anonymous,
       csrfHandler,
-      http.post(`${API}/sessions`, () => HttpResponse.json(customer, { status: 201 })),
+      http.post(`${API}/sessions`, () => HttpResponse.json(admin, { status: 201 })),
+      emptyAgenda,
     )
     const user = userEvent.setup()
-    const { router } = renderApp('/ingresar')
-    await router.navigate('/ingresar', { state: { from: '//evil.example.com' } })
+    const { router } = renderApp('/admin/ingresar')
+    await router.navigate('/admin/ingresar', { state: { from: '//evil.example.com' } })
 
     await user.type(await screen.findByLabelText('Teléfono'), '2474 123456')
     await user.type(screen.getByLabelText('Contraseña'), 'secret-pass')
     await user.click(screen.getByRole('button', { name: 'Ingresar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/')
+    // Lands on the panel, never on the external site.
+    expect(
+      await screen.findByRole('navigation', { name: 'Panel de administración' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin')
   })
 
-  it('registers, logs in and lands on the home page', async () => {
-    let registerBody: unknown
-    server.use(
-      anonymous,
-      csrfHandler,
-      http.post(`${API}/users`, async ({ request }) => {
-        registerBody = await request.json()
-        return HttpResponse.json(customer, { status: 201 })
-      }),
-      http.post(`${API}/sessions`, () => HttpResponse.json(customer, { status: 201 })),
-    )
-    const user = userEvent.setup()
-    renderApp('/registro')
-
-    await user.type(await screen.findByLabelText('Nombre y apellido'), 'Ana Pérez')
-    await user.type(screen.getByLabelText('Teléfono'), '2474 123456')
-    await user.type(screen.getByLabelText('Contraseña'), 'secret-pass')
-    await user.type(screen.getByLabelText('Repetir contraseña'), 'secret-pass')
-    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-
-    expect(await screen.findByRole('heading', { name: 'Hola, Ana Pérez' })).toBeInTheDocument()
-    expect(registerBody).toEqual({
-      companySlug: 'test-company',
-      name: 'Ana Pérez',
-      phone: '2474 123456',
-      password: 'secret-pass',
-    })
-  })
-
-  it('shows backend field errors under each field on sign-up', async () => {
-    server.use(
-      anonymous,
-      csrfHandler,
-      http.post(`${API}/users`, () =>
-        problem(409, 'Hay datos inválidos en el pedido.', {
-          errors: { phone: 'Ya existe una cuenta con ese teléfono.' },
-        }),
-      ),
-    )
-    const user = userEvent.setup()
-    renderApp('/registro')
-
-    await user.type(await screen.findByLabelText('Nombre y apellido'), 'Ana Pérez')
-    await user.type(screen.getByLabelText('Teléfono'), '2474 123456')
-    await user.type(screen.getByLabelText('Contraseña'), 'secret-pass')
-    await user.type(screen.getByLabelText('Repetir contraseña'), 'secret-pass')
-    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
-
-    expect(await screen.findByLabelText('Teléfono')).toHaveAccessibleDescription(
-      'Ya existe una cuenta con ese teléfono.',
-    )
-  })
-
-  it('blocks the admin section for customers', async () => {
-    server.use(loggedInAs(customer))
-
-    renderApp('/admin')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No tenés permiso para ver esta sección.',
-    )
-  })
-
-  it('sends admins from the home page to the admin panel', async () => {
+  it('sends an admin who opens the login page straight to the panel', async () => {
     server.use(loggedInAs(admin), emptyAgenda)
 
-    const { router } = renderApp('/')
+    const { router } = renderApp('/admin/ingresar')
 
     expect(
       await screen.findByRole('navigation', { name: 'Panel de administración' }),
@@ -176,12 +116,47 @@ describe('authentication', () => {
     expect(router.state.location.pathname).toBe('/admin')
   })
 
+  it('shows the public home page without asking for a session', async () => {
+    let askedForSession = false
+    server.use(
+      http.get(`${API}/users/me`, () => {
+        askedForSession = true
+        return HttpResponse.json(admin)
+      }),
+    )
+
+    renderApp('/')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Bienvenido a CS viajes y comisiones' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mi reserva' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Usuario/ })).not.toBeInTheDocument()
+    expect(askedForSession).toBe(false)
+  })
+
+  it('closes the user menu with Escape or a click outside', async () => {
+    server.use(loggedInAs(admin), emptyAgenda)
+    const user = userEvent.setup()
+    renderApp('/admin')
+
+    const userButton = await screen.findByRole('button', { name: 'Usuario: Carlos' })
+    await user.click(userButton)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
+
+    await user.click(userButton)
+    await user.click(screen.getByRole('heading', { name: /agenda/i }))
+    expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
+  })
+
   it('logs out and returns to the login page', async () => {
     let loggedOut = false
     server.use(
       http.get(`${API}/users/me`, () =>
-        loggedOut ? problem(401, 'Iniciá sesión para continuar.') : HttpResponse.json(customer),
+        loggedOut ? problem(401, 'Iniciá sesión para continuar.') : HttpResponse.json(admin),
       ),
+      emptyAgenda,
       csrfHandler,
       http.delete(`${API}/sessions/current`, () => {
         loggedOut = true
@@ -189,11 +164,18 @@ describe('authentication', () => {
       }),
     )
     const user = userEvent.setup()
-    const { router } = renderApp('/')
+    const { router } = renderApp('/admin')
 
-    await user.click(await screen.findByRole('button', { name: 'Salir' }))
+    const userButton = await screen.findByRole('button', { name: 'Usuario: Carlos' })
+    expect(screen.queryByRole('link', { name: 'Mi reserva' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
 
-    await waitFor(() => expect(router.state.location.pathname).toBe('/ingresar'))
+    await user.click(userButton)
+    expect(userButton).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('button', { name: 'Salir' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/ingresar'))
     expect(loggedOut).toBe(true)
+    expect(screen.queryByRole('button', { name: /Usuario/ })).not.toBeInTheDocument()
   })
 })

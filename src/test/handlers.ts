@@ -2,7 +2,6 @@ import { http, HttpResponse } from 'msw'
 
 export const API = '/api/v1'
 
-export const customer = { id: 1, name: 'Ana Pérez', role: 'CUSTOMER' } as const
 export const admin = { id: 2, name: 'Carlos', role: 'ADMIN' } as const
 
 export function problem(status: number, detail: string, extra: Record<string, unknown> = {}) {
@@ -21,15 +20,9 @@ export const anonymous = http.get(`${API}/users/me`, () =>
   problem(401, 'Iniciá sesión para continuar.'),
 )
 
-export function loggedInAs(user: typeof customer | typeof admin) {
+export function loggedInAs(user: typeof admin) {
   return http.get(`${API}/users/me`, () => HttpResponse.json(user))
 }
-
-export const noParcels = http.get(`${API}/parcels`, () => HttpResponse.json([]))
-export const noExclusiveTrips = http.get(`${API}/exclusive-trips`, () => HttpResponse.json([]))
-
-/** Customer without quoted requests (the "Mis reservas" page always asks for them). */
-export const noQuotedRequests = [noParcels, noExclusiveTrips]
 
 /** Admin agenda with nothing on the requested day. */
 export const emptyAgenda = http.get(`${API}/admin/agenda`, ({ request }) =>
@@ -53,7 +46,7 @@ export const company = {
       name: 'Paquetería',
       pricingMode: 'QUOTED',
       travelsWith: 'Puerta a puerta',
-      price: null,
+      price: { amount: 3000, currency: 'ARS' },
       schedules: [],
     },
     {
@@ -74,9 +67,9 @@ export const company = {
     {
       code: 'EXCLUSIVE',
       name: 'Viaje exclusivo',
-      pricingMode: 'QUOTED',
+      pricingMode: 'FIXED',
       travelsWith: null,
-      price: null,
+      price: { amount: 90000, currency: 'ARS' },
       schedules: [
         { dayOfWeek: 2, departureTime: null, route: null },
         { dayOfWeek: 7, departureTime: null, route: null },

@@ -1,27 +1,28 @@
 import { QuoteDecision } from '../../../shared/booking/QuoteDecision'
-import { StatusBadge } from '../../../shared/booking/StatusBadge'
+import type { BookingAccess, BookingSummary } from '../../../shared/booking/types'
 import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { Card } from '../../../shared/ui'
-import { useDecideParcel } from '../hooks/useParcels'
-import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../labels'
-import type { Parcel } from '../types'
-import { ParcelPhotos } from './ParcelPhotos'
+import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, type Parcel } from '../../parcels'
+import { useChangeBookingStatus } from '../hooks/useMyBooking'
+import { BookingHeader } from './BookingHeader'
 import { PhotoUploader } from './PhotoUploader'
 
-export function ParcelCard({ parcel }: { readonly parcel: Parcel }) {
-  const decide = useDecideParcel(parcel.id)
-  const title = `${PARCEL_TYPE_LABELS[parcel.type]} de paquete, ${formatLongDate(parcel.date)}`
+export interface ParcelDetailsProps {
+  readonly booking: BookingSummary
+  readonly parcel: Parcel
+  readonly access: BookingAccess
+}
+
+export function ParcelDetails({ booking, parcel, access }: ParcelDetailsProps) {
+  const decide = useChangeBookingStatus(access)
+  const title = `${PARCEL_TYPE_LABELS[parcel.type]} de paquete (${PARCEL_SIZE_LABELS[parcel.size]})`
+  const photoCount = parcel.photoIds.length
 
   return (
     <Card>
       <article aria-label={title} className="flex flex-col gap-2">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold">
-            {PARCEL_TYPE_LABELS[parcel.type]} de paquete ({PARCEL_SIZE_LABELS[parcel.size]})
-          </h3>
-          <StatusBadge status={parcel.status} />
-        </div>
+        <BookingHeader title={title} booking={booking} />
         <p className="first-letter:uppercase">
           {formatLongDate(parcel.date)}, {formatTime(parcel.departureTime)}
         </p>
@@ -41,10 +42,13 @@ export function ParcelCard({ parcel }: { readonly parcel: Parcel }) {
           <p className="font-semibold">Precio: {formatMoney(parcel.quotedPrice)}</p>
         )}
 
-        <ParcelPhotos parcelId={parcel.id} photoIds={parcel.photoIds} />
-
+        {photoCount > 0 && (
+          <p className="text-slate-600">
+            {photoCount === 1 ? '1 foto cargada.' : `${photoCount} fotos cargadas.`}
+          </p>
+        )}
         {parcel.status === 'REQUESTED' && (
-          <PhotoUploader parcelId={parcel.id} currentCount={parcel.photoIds.length} />
+          <PhotoUploader access={access} currentCount={photoCount} />
         )}
 
         <QuoteDecision

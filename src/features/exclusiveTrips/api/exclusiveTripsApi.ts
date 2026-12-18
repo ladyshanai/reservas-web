@@ -1,25 +1,12 @@
-import { apiRequest } from '../../../shared/api'
-import type { CustomerDecision } from '../../../shared/booking/bookingStatus'
-import type { AvailableDay, ExclusiveTrip, NewExclusiveTrip } from '../types'
-
-const BASE = '/exclusive-trips'
+import { apiRequest, publicPath } from '../../../shared/api'
+import type { CreatedBooking } from '../../../shared/booking/types'
+import type { AvailableDay, NewExclusiveTrip } from '../types'
 
 /** Without parameters the backend answers from tomorrow up to its maximum (90 days). */
 export function getAvailableDays(signal?: AbortSignal): Promise<AvailableDay[]> {
-  return apiRequest<AvailableDay[]>(`${BASE}/available-days`, { signal })
+  return apiRequest<AvailableDay[]>(publicPath('/exclusive-trips/available-days'), { signal })
 }
 
-export function createExclusiveTrip(trip: NewExclusiveTrip): Promise<ExclusiveTrip> {
-  return apiRequest<ExclusiveTrip>(BASE, { method: 'POST', body: trip })
-}
-
-export function getMyExclusiveTrips(signal?: AbortSignal): Promise<ExclusiveTrip[]> {
-  return apiRequest<ExclusiveTrip[]>(BASE, { signal })
-}
-
-export function decideExclusiveTrip(
-  tripId: number,
-  status: CustomerDecision,
-): Promise<ExclusiveTrip> {
-  return apiRequest<ExclusiveTrip>(`${BASE}/${tripId}`, { method: 'PATCH', body: { status } })
+export function createExclusiveTrip(trip: NewExclusiveTrip): Promise<CreatedBooking> {
+  return apiRequest<CreatedBooking>(publicPath('/exclusive-trips'), { method: 'POST', body: trip })
 }

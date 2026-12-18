@@ -6,16 +6,15 @@ import { StatusFilter } from '../components/StatusFilter'
 import { useAdminExclusiveTrips } from '../hooks/useAdmin'
 
 const STATUSES: readonly BookingStatus[] = [
-  'REQUESTED',
-  'QUOTED',
+  'PENDING_PAYMENT',
   'CONFIRMED',
   'COMPLETED',
-  'REJECTED',
   'CANCELLED',
+  'EXPIRED',
 ]
 
 export function AdminExclusiveTripsPage() {
-  const [status, setStatus] = useState<BookingStatus | null>('REQUESTED')
+  const [status, setStatus] = useState<BookingStatus | null>('CONFIRMED')
   const trips = useAdminExclusiveTrips(status)
 
   return (

@@ -1,17 +1,28 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
+import type { CreatedBooking } from '../../../shared/booking/types'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
+import {
+  CUSTOMER_SERVER_FIELDS,
+  EMPTY_CUSTOMER,
+  toNewCustomer,
+} from '../../../shared/forms/customer'
+import { CustomerFields } from '../../../shared/forms/CustomerFields'
 import { formatLongDate } from '../../../shared/format/dates'
+import { formatMoney } from '../../../shared/format/money'
 import { Alert, Button, RadioGroupField, TextField } from '../../../shared/ui'
+import type { OfferingRate } from '../../catalog'
 import { useCreateExclusiveTrip } from '../hooks/useExclusiveTrips'
 import { TRIP_DIRECTION_LABELS } from '../labels'
 import { exclusiveTripSchema, type ExclusiveTripFormValues } from '../schemas'
-import type { AvailableDay, ExclusiveTrip } from '../types'
+import type { AvailableDay } from '../types'
 
 export interface ExclusiveTripFormProps {
   readonly day: AvailableDay
-  readonly onRequested: (trip: ExclusiveTrip) => void
+  /** Price per trip in force that day; null when the company has not set one. */
+  readonly price: OfferingRate | null
+  readonly onBooked: (created: CreatedBooking) => void
 }
 
 const DIRECTION_OPTIONS = Object.entries(TRIP_DIRECTION_LABELS).map(([value, label]) => ({
@@ -26,9 +37,10 @@ const SERVER_FIELDS = [
   'originAddress',
   'destinationAddress',
   'flightCode',
+  ...CUSTOMER_SERVER_FIELDS,
 ] as const
 
-export function ExclusiveTripForm({ day, onRequested }: ExclusiveTripFormProps) {
+export function ExclusiveTripForm({ day, price, onBooked }: ExclusiveTripFormProps) {
   const createTrip = useCreateExclusiveTrip()
   const schema = useMemo(() => exclusiveTripSchema(day.maxPassengers), [day.maxPassengers])
   const {
@@ -45,14 +57,20 @@ export function ExclusiveTripForm({ day, onRequested }: ExclusiveTripFormProps) 
       originAddress: '',
       destinationAddress: '',
       flightCode: '',
+      customer: EMPTY_CUSTOMER,
     },
   })
 
-  const onSubmit = handleSubmit(({ flightCode, ...values }) => {
+  const onSubmit = handleSubmit(({ flightCode, customer, ...values }) => {
     createTrip.mutate(
-      { date: day.date, ...values, flightCode: flightCode || undefined },
       {
-        onSuccess: onRequested,
+        date: day.date,
+        ...values,
+        flightCode: flightCode || undefined,
+        customer: toNewCustomer(customer),
+      },
+      {
+        onSuccess: onBooked,
         onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
       },
     )
@@ -71,7 +89,7 @@ export function ExclusiveTripForm({ day, onRequested }: ExclusiveTripFormProps) 
       <TextField
         label="Horario deseado"
         type="time"
-        hint="La empresa te confirma el horario al cotizar."
+        hint="El horario en que querés salir."
         error={errors.requestedTime?.message}
         {...register('requestedTime')}
       />
@@ -103,11 +121,16 @@ export function ExclusiveTripForm({ day, onRequested }: ExclusiveTripFormProps) 
         error={errors.flightCode?.message}
         {...register('flightCode')}
       />
-      <p className="text-sm text-slate-600">
-        La empresa te va a pasar el precio. El día queda reservado para vos cuando lo aceptes.
-      </p>
-      <Button type="submit" isLoading={createTrip.isPending}>
-        Pedir cotización
+      <CustomerFields register={register} errors={errors} />
+      {price ? (
+        <p className="text-lg font-semibold">
+          Total: {formatMoney(price.amount, price.currency)} por el viaje
+        </p>
+      ) : (
+        <Alert tone="error">Ese día todavía no tiene precio. Consultá a la empresa.</Alert>
+      )}
+      <Button type="submit" isLoading={createTrip.isPending} disabled={!price}>
+        Reservar y pagar
       </Button>
     </form>
   )

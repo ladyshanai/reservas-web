@@ -1,21 +1,22 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { formatMoney } from '../../../shared/format/money'
-import { noticeState } from '../../../shared/routing/notice'
+import { confirmationState } from '../../../shared/booking/confirmation'
+import { BOOKING_CONFIRMED_PATH } from '../../../shared/routing/paths'
 import { Alert, Card } from '../../../shared/ui'
 import { DoorToDoorBookingForm } from '../components/DoorToDoorBookingForm'
 import {
   OfferingPicker,
   rateOn,
   SlotPicker,
-  useFixedPriceOfferings,
+  OFFERING_CODES,
+  useOfferingsWithCode,
   useOfferingRates,
   useSlots,
   useUpcomingRange,
   type OfferingRate,
   type Slot,
 } from '../../catalog'
-import { MY_BOOKINGS_PATH } from '../paths'
 
 /** How far ahead the customer sees departures. */
 const DAYS_AHEAD = 14
@@ -29,7 +30,7 @@ function describeSlot(slot: Slot, rates: readonly OfferingRate[]): string {
 
 export function NewBookingPage() {
   const navigate = useNavigate()
-  const offerings = useFixedPriceOfferings()
+  const offerings = useOfferingsWithCode(OFFERING_CODES.DOOR_TO_DOOR)
   const [chosenOfferingId, setChosenOfferingId] = useState<number | null>(null)
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null)
 
@@ -98,9 +99,12 @@ export function NewBookingPage() {
             key={currentSlot.id}
             slot={currentSlot}
             rate={rateOn(rates.data, currentSlot.date)}
-            onBooked={() =>
-              navigate(MY_BOOKINGS_PATH, {
-                state: noticeState('¡Listo! Tu reserva quedó confirmada.'),
+            onBooked={(created) =>
+              navigate(BOOKING_CONFIRMED_PATH, {
+                state: confirmationState(
+                  created,
+                  'Te guardamos el lugar. Pagá para confirmar la reserva.',
+                ),
               })
             }
           />

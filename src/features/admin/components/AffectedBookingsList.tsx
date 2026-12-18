@@ -1,5 +1,6 @@
 import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import type { AffectedBooking } from '../types'
+import { BookingCode } from './BookingCode'
 import { CustomerContact } from './CustomerContact'
 
 /** Customers touched by an admin change, with their phone so Carlos can call them. */
@@ -21,6 +22,7 @@ export function AffectedBookingsList({
             }`}
             customer={{ name: booking.customerName, phone: booking.customerPhone }}
           />
+          <BookingCode code={booking.bookingCode} />
         </li>
       ))}
     </ul>

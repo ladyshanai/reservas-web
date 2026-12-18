@@ -1,11 +1,16 @@
-import { parcelPhotoUrl } from '../api/parcelsApi'
+import { API_BASE_PATH } from '../../../shared/api/config'
+
+/** Same-origin URL: the browser sends the admin session cookie, nobody else can open it. */
+function parcelPhotoUrl(parcelId: number, photoId: number): string {
+  return `${API_BASE_PATH}/admin/parcels/${parcelId}/photos/${photoId}`
+}
 
 export interface ParcelPhotosProps {
   readonly parcelId: number
   readonly photoIds: readonly number[]
 }
 
-/** Thumbnails; each one opens the full photo (same origin, so the session cookie protects it). */
+/** Thumbnails; each one opens the full photo (admin only). */
 export function ParcelPhotos({ parcelId, photoIds }: ParcelPhotosProps) {
   if (photoIds.length === 0) {
     return null

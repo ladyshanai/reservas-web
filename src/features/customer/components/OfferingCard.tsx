@@ -1,22 +1,28 @@
 import { Link } from 'react-router'
+import { priceUnit } from '../../catalog'
 import type { PublicOffering } from '../../company'
 import { formatMoney } from '../../../shared/format/money'
-import type { RedirectState } from '../../../shared/routing/safeRedirect'
 import { Card } from '../../../shared/ui'
 import { summarizeSchedules } from '../scheduleSummary'
 import { serviceActionFor } from '../serviceActions'
-import { REGISTER_PATH } from '../../auth'
 
 export interface OfferingCardProps {
   readonly offering: PublicOffering
 }
 
-function priceText({ pricingMode, price }: PublicOffering): string {
-  if (pricingMode === 'QUOTED') return 'Precio a cotizar según tu pedido'
-  return price ? `${formatMoney(price.amount, price.currency)} por lugar` : 'Consultá el precio'
+/** Fixed price with its unit, or the "from" base price of a quoted service. */
+function priceText({ code, pricingMode, price }: PublicOffering): string {
+  if (pricingMode === 'QUOTED') {
+    return price
+      ? `Desde ${formatMoney(price.amount, price.currency)}, a cotizar según tu pedido`
+      : 'Precio a cotizar según tu pedido'
+  }
+  if (!price) return 'Consultá el precio'
+  const unit = priceUnit(code)
+  return `${formatMoney(price.amount, price.currency)}${unit ? ` ${unit}` : ''}`
 }
 
-/** A service as seen by a visitor. Booking needs an account, so the button starts at sign-up. */
+/** A service as seen by a visitor, with the button that books it. */
 export function OfferingCard({ offering }: OfferingCardProps) {
   const action = serviceActionFor(offering.code)
   const lines = summarizeSchedules(offering.schedules)
@@ -44,8 +50,7 @@ export function OfferingCard({ offering }: OfferingCardProps) {
       )}
       {action && (
         <Link
-          to={REGISTER_PATH}
-          state={{ from: action.path } satisfies RedirectState}
+          to={action.path}
           className="flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           {action.label}

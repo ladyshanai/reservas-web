@@ -1,11 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { API, csrfHandler, customer, loggedInAs, noParcels, problem } from '../../test/handlers'
+import { csrfHandler, problem } from '../../test/handlers'
+import { created, fillCustomer, PUBLIC, SENT_CUSTOMER } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
-import type { AvailableDay, ExclusiveTrip } from './types'
+import type { Offering, OfferingRate } from '../catalog'
+import type { AvailableDay } from './types'
 
 const days: AvailableDay[] = [
   { date: '2026-12-15', maxPassengers: 4 },
@@ -13,45 +15,24 @@ const days: AvailableDay[] = [
   { date: '2027-01-02', maxPassengers: 4 },
 ]
 
-function trip(overrides: Partial<ExclusiveTrip> = {}): ExclusiveTrip {
-  return {
-    id: 5,
-    bookingId: 50,
-    status: 'REQUESTED',
-    date: '2026-12-15',
-    requestedTime: '08:30:00',
-    agreedTime: null,
-    direction: 'OUTBOUND',
-    originAddress: 'San Martín 123',
-    destinationAddress: 'Ezeiza',
-    passengers: 2,
-    flightCode: null,
-    quotedPrice: null,
-    ...overrides,
-  }
+const exclusive: Offering = {
+  id: 3,
+  code: 'EXCLUSIVE',
+  name: 'Viaje exclusivo',
+  pricingMode: 'FIXED',
 }
 
-/** Customer whose only bookings are the given exclusive trips; overrides go BEFORE these. */
-function myBookingsHandlers(trips: () => ExclusiveTrip[]) {
+const rates: OfferingRate[] = [
+  { variant: 'STANDARD', amount: 90000, currency: 'ARS', validFrom: '2026-12-01' },
+  { variant: 'STANDARD', amount: 100000, currency: 'ARS', validFrom: '2026-12-16' },
+]
+
+function catalog(tripRates: OfferingRate[] = rates) {
   return [
-    loggedInAs(customer),
+    http.get(`${PUBLIC}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
+    http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([exclusive])),
+    http.get(`${PUBLIC}/offerings/3/rates`, () => HttpResponse.json(tripRates)),
     csrfHandler,
-    noParcels,
-    http.get(`${API}/exclusive-trips`, () => HttpResponse.json(trips())),
-    http.get(`${API}/bookings`, () =>
-      HttpResponse.json(
-        trips().map((item) => ({
-          id: item.bookingId,
-          offeringName: 'Viaje exclusivo',
-          date: item.date,
-          departureTime: null,
-          route: null,
-          seats: 0,
-          status: item.status,
-          appliedPrice: item.quotedPrice,
-        })),
-      ),
-    ),
   ]
 }
 
@@ -61,14 +42,12 @@ async function fillTripForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Pasajeros'), '2')
   await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
   await user.type(screen.getByLabelText('Dirección de destino'), 'Ezeiza')
+  await fillCustomer(user)
 }
 
 describe('exclusive trip request', () => {
   it('shows only the available days, grouped by month', async () => {
-    server.use(
-      http.get(`${API}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
-      ...myBookingsHandlers(() => []),
-    )
+    server.use(...catalog())
     renderApp('/viaje-exclusivo')
 
     const december = await screen.findByRole('region', { name: /diciembre de 2026/i })
@@ -77,27 +56,30 @@ describe('exclusive trip request', () => {
     expect(screen.getByRole('button', { name: /martes 15 de diciembre/i })).toBeInTheDocument()
   })
 
-  it('requests a quote for a day and lands on "Mis reservas"', async () => {
+  it('books a day at its fixed price and shows the booking code', async () => {
     let sentBody: unknown
-    let created = false
     server.use(
-      http.get(`${API}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
-      http.post(`${API}/exclusive-trips`, async ({ request }) => {
+      http.post(`${PUBLIC}/exclusive-trips`, async ({ request }) => {
         sentBody = await request.json()
-        created = true
-        return HttpResponse.json(trip(), { status: 201 })
+        return HttpResponse.json(created('EXCLUSIVE_TRIP', { offeringName: 'Viaje exclusivo' }), {
+          status: 201,
+        })
       }),
-      ...myBookingsHandlers(() => (created ? [trip()] : [])),
+      ...catalog(),
     )
     const user = userEvent.setup()
     const { router } = renderApp('/viaje-exclusivo')
 
     await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+    expect(await screen.findByText(/Total: \$\s?90\.000 por el viaje/)).toBeInTheDocument()
     await fillTripForm(user)
-    await user.click(screen.getByRole('button', { name: 'Pedir cotización' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
-    expect(await screen.findByText(/Pedido enviado/)).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/mis-reservas')
+    expect(await screen.findByLabelText('Código de reserva')).toHaveTextContent('33YM ZCEX')
+    expect(router.state.location.pathname).toBe('/reserva-confirmada')
+    expect(
+      screen.getByText('Te guardamos el día. Pagá para confirmar el viaje.'),
+    ).toBeInTheDocument()
     expect(sentBody).toEqual({
       date: '2026-12-15',
       direction: 'OUTBOUND',
@@ -105,17 +87,33 @@ describe('exclusive trip request', () => {
       passengers: 2,
       originAddress: 'San Martín 123',
       destinationAddress: 'Ezeiza',
+      customer: SENT_CUSTOMER,
     })
-    // Shown once, in its own section, not again among the regular trips.
-    expect(await screen.findAllByRole('article')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: 'Viajes exclusivos' })).toBeInTheDocument()
+  })
+
+  it('uses the price in force on the chosen day', async () => {
+    server.use(...catalog())
+    const user = userEvent.setup()
+    renderApp('/viaje-exclusivo')
+
+    await user.click(await screen.findByRole('button', { name: /jueves 17 de diciembre/i }))
+
+    expect(await screen.findByText(/Total: \$\s?100\.000 por el viaje/)).toBeInTheDocument()
+  })
+
+  it('cannot be booked on a day without a price', async () => {
+    server.use(...catalog([rates[1]]))
+    const user = userEvent.setup()
+    renderApp('/viaje-exclusivo')
+
+    await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+
+    expect(await screen.findByText(/todavía no tiene precio/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reservar y pagar' })).toBeDisabled()
   })
 
   it('limits the passengers to the maximum of the day', async () => {
-    server.use(
-      http.get(`${API}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
-      ...myBookingsHandlers(() => []),
-    )
+    server.use(...catalog())
     const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
@@ -123,74 +121,28 @@ describe('exclusive trip request', () => {
     await fillTripForm(user)
     await user.clear(screen.getByLabelText('Pasajeros'))
     await user.type(screen.getByLabelText('Pasajeros'), '5')
-    await user.click(screen.getByRole('button', { name: 'Pedir cotización' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
     expect(await screen.findByText('Pueden viajar hasta 4 pasajeros')).toBeInTheDocument()
   })
 
   it('shows the backend error when the day was taken meanwhile', async () => {
     server.use(
-      http.get(`${API}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
-      http.post(`${API}/exclusive-trips`, () =>
+      http.get(`${PUBLIC}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
+      http.post(`${PUBLIC}/exclusive-trips`, () =>
         problem(409, 'Ese día ya tiene un viaje exclusivo confirmado.'),
       ),
-      ...myBookingsHandlers(() => []),
+      ...catalog(),
     )
     const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
     await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
     await fillTripForm(user)
-    await user.click(screen.getByRole('button', { name: 'Pedir cotización' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ese día ya tiene un viaje exclusivo confirmado.',
     )
-  })
-})
-
-describe('my exclusive trips', () => {
-  it('shows the quote with the time proposed by the company and accepts it', async () => {
-    let current = trip({ status: 'QUOTED', agreedTime: '09:00:00', quotedPrice: 90000 })
-    let sentBody: unknown
-    server.use(
-      http.patch(`${API}/exclusive-trips/5`, async ({ request }) => {
-        sentBody = await request.json()
-        current = { ...current, status: 'CONFIRMED' }
-        return HttpResponse.json(current)
-      }),
-      ...myBookingsHandlers(() => [current]),
-    )
-    const user = userEvent.setup()
-    renderApp('/mis-reservas')
-
-    const card = await screen.findByRole('article', { name: /Viaje exclusivo/ })
-    expect(within(card).getByText(/propone salir a las 09:00/)).toBeInTheDocument()
-    expect(within(card).getByText(/\$\s?90\.000/)).toBeInTheDocument()
-
-    await user.click(within(card).getByRole('button', { name: 'Aceptar precio' }))
-
-    await waitFor(() => expect(within(card).getByText('Confirmada')).toBeInTheDocument())
-    expect(sentBody).toEqual({ status: 'CONFIRMED' })
-  })
-
-  it('cancels a pending request after asking for confirmation', async () => {
-    let current = trip()
-    server.use(
-      http.patch(`${API}/exclusive-trips/5`, () => {
-        current = { ...current, status: 'CANCELLED' }
-        return HttpResponse.json(current)
-      }),
-      ...myBookingsHandlers(() => [current]),
-    )
-    const user = userEvent.setup()
-    renderApp('/mis-reservas')
-
-    const card = await screen.findByRole('article', { name: /Viaje exclusivo/ })
-    expect(within(card).queryByRole('button', { name: 'Aceptar precio' })).not.toBeInTheDocument()
-    await user.click(within(card).getByRole('button', { name: 'Cancelar viaje' }))
-    await user.click(within(card).getByRole('button', { name: 'Sí, cancelar' }))
-
-    await waitFor(() => expect(within(card).getByText('Cancelada')).toBeInTheDocument())
   })
 })

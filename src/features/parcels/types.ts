@@ -1,4 +1,5 @@
 import type { BookingStatus } from '../../shared/booking/bookingStatus'
+import type { NewCustomer } from '../../shared/booking/types'
 
 /** SHIPMENT: the customer sends something. PICKUP: the company collects it for the customer. */
 export type ParcelType = 'SHIPMENT' | 'PICKUP'
@@ -7,6 +8,7 @@ export type ParcelSize = 'SMALL' | 'MEDIUM' | 'LARGE'
 export interface Parcel {
   readonly id: number
   readonly bookingId: number
+  readonly bookingCode: string
   readonly status: BookingStatus
   readonly type: ParcelType
   readonly date: string
@@ -40,4 +42,5 @@ export interface NewParcel {
   readonly senderPhone: string
   readonly recipientName: string
   readonly recipientPhone: string
+  readonly customer: NewCustomer
 }

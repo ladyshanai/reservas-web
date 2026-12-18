@@ -1,15 +1,4 @@
-import type { BookingStatus } from '../../shared/booking/bookingStatus'
-
-export interface Booking {
-  readonly id: number
-  readonly offeringName: string
-  readonly date: string
-  readonly departureTime: string | null
-  readonly route: string | null
-  readonly seats: number
-  readonly status: BookingStatus
-  readonly appliedPrice: number | null
-}
+import type { NewCustomer } from '../../shared/booking/types'
 
 export interface NewDoorToDoorBooking {
   readonly slotId: number
@@ -17,4 +6,5 @@ export interface NewDoorToDoorBooking {
   readonly originAddress: string
   readonly destinationAddress: string
   readonly flightCode?: string
+  readonly customer: NewCustomer
 }

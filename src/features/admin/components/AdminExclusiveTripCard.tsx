@@ -5,13 +5,14 @@ import { Alert, Button, Card, ConfirmButton } from '../../../shared/ui'
 import { TRIP_DIRECTION_LABELS } from '../../exclusiveTrips'
 import { useChangeExclusiveTripStatus } from '../hooks/useAdmin'
 import type { AdminExclusiveTrip } from '../types'
+import { BookingCode } from './BookingCode'
 import { CustomerContact } from './CustomerContact'
-import { TripQuoteForm } from './TripQuoteForm'
 
 export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusiveTrip }) {
   const { trip, customer } = item
   const changeStatus = useChangeExclusiveTripStatus(trip.id)
-  const isPendingQuote = trip.status === 'REQUESTED' || trip.status === 'QUOTED'
+  // Trips are booked at a fixed price; only requests made before that can still be waiting.
+  const isOldRequest = trip.status === 'REQUESTED' || trip.status === 'QUOTED'
   const title = `Viaje exclusivo de ${customer.name}`
 
   return (
@@ -26,6 +27,7 @@ export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusive
           {trip.agreedTime !== null && ` · acordado ${formatTime(trip.agreedTime)}`}
         </p>
         <CustomerContact customer={customer} />
+        <BookingCode code={trip.bookingCode} />
         <p className="text-slate-600">
           {trip.originAddress} → {trip.destinationAddress}
         </p>
@@ -38,9 +40,9 @@ export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusive
         )}
 
         {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
-        {isPendingQuote && (
+        {isOldRequest && (
           <>
-            <TripQuoteForm trip={trip} />
+            <p className="text-slate-600">Pedido anterior a los precios fijos.</p>
             <ConfirmButton
               label="Rechazar pedido"
               question="¿Seguro que querés rechazar este pedido?"

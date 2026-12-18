@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { API, admin, csrfHandler, loggedInAs, problem } from '../../../test/handlers'
+import { PUBLIC } from '../../../test/publicApi'
 import { renderApp } from '../../../test/renderApp'
 import { server } from '../../../test/server'
 import type { Offering } from '../../catalog'
@@ -18,17 +19,25 @@ const exclusive: Offering = {
   id: 3,
   code: 'EXCLUSIVE',
   name: 'Viaje exclusivo',
+  pricingMode: 'FIXED',
+}
+
+const parcels: Offering = {
+  id: 2,
+  code: 'PARCEL',
+  name: 'Paquetería',
   pricingMode: 'QUOTED',
 }
 
 const asAdmin = [
   loggedInAs(admin),
   csrfHandler,
-  http.get(`${API}/offerings`, () => HttpResponse.json([doorToDoor, exclusive])),
+  http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor, exclusive])),
 ]
 
 const affectedAna = {
   bookingId: 9,
+  bookingCode: '66VWXYZ2',
   offeringName: 'Puerta a puerta',
   date: '2099-01-05',
   departureTime: '03:00:00',
@@ -123,21 +132,25 @@ describe('blocked days', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Hay reservas activas')
     expect(screen.getByRole('link', { name: '2474 111222' })).toBeInTheDocument()
+    expect(screen.getByText('66VW XYZ2')).toBeInTheDocument()
   })
 })
 
 describe('rates', () => {
   it('marks the current and upcoming rates and adds a new one', async () => {
     let rates: Rate[] = [
-      { id: 2, amount: 35000, currency: 'ARS', validFrom: '2099-03-01' },
-      { id: 1, amount: 30000, currency: 'ARS', validFrom: '2020-01-01' },
+      { id: 2, variant: 'STANDARD', amount: 35000, currency: 'ARS', validFrom: '2099-03-01' },
+      { id: 1, variant: 'STANDARD', amount: 30000, currency: 'ARS', validFrom: '2020-01-01' },
     ]
     let sentBody: unknown
     server.use(
       http.get(`${API}/admin/offerings/1/rates`, () => HttpResponse.json(rates)),
       http.post(`${API}/admin/offerings/1/rates`, async ({ request }) => {
         sentBody = await request.json()
-        rates = [{ id: 3, amount: 40000.5, currency: 'ARS', validFrom: '2099-06-01' }, ...rates]
+        rates = [
+          { id: 3, variant: 'STANDARD', amount: 40000.5, currency: 'ARS', validFrom: '2099-06-01' },
+          ...rates,
+        ]
         return HttpResponse.json(rates[0], { status: 201 })
       }),
       ...asAdmin,
@@ -154,8 +167,71 @@ describe('rates', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
 
     expect(await screen.findByText('Precio cargado.')).toBeInTheDocument()
-    expect(sentBody).toEqual({ amount: 40000.5, validFrom: '2099-06-01' })
+    expect(sentBody).toEqual({ variant: 'STANDARD', amount: 40000.5, validFrom: '2099-06-01' })
     expect(await screen.findByText(/40\.000,5/)).toBeInTheDocument()
+  })
+
+  it('switches between services: price per trip for the exclusive one', async () => {
+    server.use(
+      http.get(`${API}/admin/offerings/1/rates`, () => HttpResponse.json([])),
+      http.get(`${API}/admin/offerings/3/rates`, () =>
+        HttpResponse.json([
+          { id: 7, variant: 'STANDARD', amount: 90000, currency: 'ARS', validFrom: '2020-01-01' },
+        ]),
+      ),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/tarifas')
+
+    const services = await screen.findByRole('group', { name: 'Servicio' })
+    expect(within(services).getByRole('button', { name: 'Puerta a puerta' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(within(services).getByRole('button', { name: 'Viaje exclusivo' }))
+
+    expect(await screen.findByText(/90\.000 \(vigente\)/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Precio por viaje')).toBeInTheDocument()
+  })
+
+  it('loads the base price of a parcel size', async () => {
+    let sentBody: unknown
+    server.use(
+      http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([parcels])),
+      http.get(`${API}/admin/offerings/2/rates`, () =>
+        HttpResponse.json([
+          { id: 8, variant: 'SMALL', amount: 3000, currency: 'ARS', validFrom: '2020-01-01' },
+        ]),
+      ),
+      http.post(`${API}/admin/offerings/2/rates`, async ({ request }) => {
+        sentBody = await request.json()
+        return HttpResponse.json(
+          { id: 9, variant: 'LARGE', amount: 9000, currency: 'ARS', validFrom: '2099-01-01' },
+          { status: 201 },
+        )
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/tarifas')
+
+    const small = await screen.findByRole('region', { name: 'Chico' })
+    expect(within(small).getByText(/3\.000 \(vigente\)/)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Grande' })).getByText('Sin precio cargado.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/cada pedido lo seguís cotizando vos/)).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Tamaño'), 'LARGE')
+    await user.type(screen.getByLabelText('Precio base'), '9000')
+    await user.clear(screen.getByLabelText('Vale desde'))
+    await user.type(screen.getByLabelText('Vale desde'), '2099-01-01')
+    await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
+
+    await waitFor(() =>
+      expect(sentBody).toEqual({ variant: 'LARGE', amount: 9000, validFrom: '2099-01-01' }),
+    )
   })
 })
 

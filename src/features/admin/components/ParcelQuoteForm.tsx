@@ -2,17 +2,19 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
 import { parseAmount } from '../../../shared/forms/fieldRules'
+import { formatMoney } from '../../../shared/format/money'
 import { Alert, Button, TextField } from '../../../shared/ui'
 import { useQuoteParcel } from '../hooks/useAdmin'
 import { parcelQuoteSchema, type ParcelQuoteValues } from '../schemas'
 
-export function ParcelQuoteForm({
-  parcelId,
-  currentPrice,
-}: {
+export interface ParcelQuoteFormProps {
   readonly parcelId: number
   readonly currentPrice: number | null
-}) {
+  /** Base price loaded for the parcel's size and date: the starting point of a new quote. */
+  readonly basePrice: number | null
+}
+
+export function ParcelQuoteForm({ parcelId, currentPrice, basePrice }: ParcelQuoteFormProps) {
   const quote = useQuoteParcel(parcelId)
   const {
     register,
@@ -21,7 +23,7 @@ export function ParcelQuoteForm({
     formState: { errors },
   } = useForm<ParcelQuoteValues>({
     resolver: zodResolver(parcelQuoteSchema),
-    defaultValues: { price: currentPrice === null ? '' : String(currentPrice) },
+    defaultValues: { price: String(currentPrice ?? basePrice ?? '') },
   })
 
   const onSubmit = handleSubmit(({ price }) =>
@@ -36,6 +38,7 @@ export function ParcelQuoteForm({
       <TextField
         label="Precio"
         inputMode="decimal"
+        hint={basePrice === null ? undefined : `Precio base: ${formatMoney(basePrice)}`}
         error={errors.price?.message}
         {...register('price')}
       />

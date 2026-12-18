@@ -1,18 +1,11 @@
 import { ApiError, apiRequest } from '../../../shared/api'
 import { getCompanySlug } from '../../../shared/config/company'
-import type { CurrentUser, LoginCredentials, Registration } from '../types'
+import type { CurrentUser, LoginCredentials } from '../types'
 
 export function login(credentials: LoginCredentials): Promise<CurrentUser> {
   return apiRequest<CurrentUser>('/sessions', {
     method: 'POST',
     body: { companySlug: getCompanySlug(), ...credentials },
-  })
-}
-
-export function register(registration: Registration): Promise<CurrentUser> {
-  return apiRequest<CurrentUser>('/users', {
-    method: 'POST',
-    body: { companySlug: getCompanySlug(), ...registration },
   })
 }
 

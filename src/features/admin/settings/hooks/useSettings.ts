@@ -70,7 +70,7 @@ export function useDeleteBlockedPeriod(periodId: number) {
 }
 
 export function useCreateRate(offeringId: number) {
-  return useSettingsMutation((rate: { amount: number; validFrom: string }) =>
+  return useSettingsMutation((rate: { variant: string; amount: number; validFrom: string }) =>
     createRate(offeringId, rate),
   )
 }

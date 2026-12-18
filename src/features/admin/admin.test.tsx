@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { API, admin, csrfHandler, emptyAgenda, loggedInAs, problem } from '../../test/handlers'
+import { PUBLIC } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { ExclusiveTrip } from '../exclusiveTrips'
 import type { Parcel } from '../parcels'
 import type { AdminExclusiveTrip, AdminParcel, Agenda, AgendaSlot } from './types'
 
-const ana = { id: 2, name: 'Ana Pérez', phone: '2474 111222' }
+const ana = { name: 'Ana Pérez', phone: '2474 111222', email: null }
 
 function parcel(overrides: Partial<Parcel> = {}): AdminParcel {
   return {
@@ -17,6 +18,7 @@ function parcel(overrides: Partial<Parcel> = {}): AdminParcel {
     parcel: {
       id: 7,
       bookingId: 70,
+      bookingCode: '33YMZCEX',
       status: 'REQUESTED',
       type: 'SHIPMENT',
       date: '2026-12-14',
@@ -45,6 +47,7 @@ function trip(overrides: Partial<ExclusiveTrip> = {}): AdminExclusiveTrip {
     trip: {
       id: 5,
       bookingId: 50,
+      bookingCode: '44ABCDEF',
       status: 'REQUESTED',
       date: '2026-12-15',
       requestedTime: '08:30:00',
@@ -75,9 +78,10 @@ function agendaSlot(overrides: Partial<AgendaSlot> = {}): AgendaSlot {
     passengers: [
       {
         bookingId: 1,
+        bookingCode: '55PQRSTU',
         status: 'CONFIRMED',
         seats: 2,
-        customer: ana,
+        customer: { ...ana, email: 'ana@example.com' },
         originAddress: 'San Martín 123',
         destinationAddress: 'Aeroparque',
         flightCode: null,
@@ -89,7 +93,19 @@ function agendaSlot(overrides: Partial<AgendaSlot> = {}): AgendaSlot {
   }
 }
 
-const asAdmin = [loggedInAs(admin), csrfHandler]
+const parcelOffering = { id: 2, code: 'PARCEL', name: 'Paquetería', pricingMode: 'QUOTED' }
+
+const asAdmin = [
+  loggedInAs(admin),
+  csrfHandler,
+  http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([parcelOffering])),
+  http.get(`${PUBLIC}/offerings/2/rates`, () =>
+    HttpResponse.json([
+      { variant: 'MEDIUM', amount: 6000, currency: 'ARS', validFrom: '2026-12-01' },
+      { variant: 'SMALL', amount: 3000, currency: 'ARS', validFrom: '2026-12-01' },
+    ]),
+  ),
+]
 
 describe('admin agenda', () => {
   it('shows the day in the URL with its passengers and moves to the next day', async () => {
@@ -119,6 +135,11 @@ describe('admin agenda', () => {
       'href',
       'tel:2474111222',
     )
+    expect(within(departure).getByRole('link', { name: 'ana@example.com' })).toHaveAttribute(
+      'href',
+      'mailto:ana%40example.com',
+    )
+    expect(within(departure).getByText('55PQ RSTU')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Día siguiente' }))
 
@@ -187,6 +208,7 @@ describe('admin agenda', () => {
           affectedBookings: [
             {
               bookingId: 1,
+              bookingCode: '55PQRSTU',
               offeringName: 'Puerta a puerta',
               seats: 2,
               status: 'CANCELLED',
@@ -206,7 +228,8 @@ describe('admin agenda', () => {
     await user.click(await screen.findByRole('button', { name: 'Cancelar salida' }))
     await user.click(screen.getByRole('button', { name: 'Sí, cancelar salida' }))
 
-    expect(await screen.findByText(/Avisales a estos clientes/)).toBeInTheDocument()
+    const notice = await screen.findByText(/Avisales a estos clientes/)
+    expect(within(notice.parentElement!).getByText('55PQ RSTU')).toBeInTheDocument()
     expect(screen.getByText('Cancelada')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancelar salida' })).not.toBeInTheDocument()
   })
@@ -234,11 +257,16 @@ describe('admin parcels', () => {
 
     const card = await screen.findByRole('article', { name: 'Envío de Ana Pérez' })
     expect(within(card).getByText(/Sobre con dinero/)).toBeInTheDocument()
+    expect(within(card).getByText('33YM ZCEX')).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Foto 1 del paquete' })).toHaveAttribute(
       'href',
-      '/api/v1/parcels/7/photos/3',
+      '/api/v1/admin/parcels/7/photos/3',
     )
 
+    // Starts from the base price of its size (medium) and Carlos adjusts it.
+    const price = await within(card).findByDisplayValue('6000')
+    expect(within(card).getByText(/Precio base: \$\s?6\.000/)).toBeInTheDocument()
+    await user.clear(price)
     await user.click(within(card).getByRole('button', { name: 'Enviar cotización' }))
     expect(await within(card).findByText(/Indicá un precio mayor a cero/)).toBeInTheDocument()
 
@@ -273,31 +301,22 @@ describe('admin parcels', () => {
 })
 
 describe('admin exclusive trips', () => {
-  it('quotes with the requested time pre-filled and an agreed time', async () => {
-    let quoteBody: unknown
+  it('lists the confirmed trips by default with their fixed price, without quoting', async () => {
+    const requestedStatuses: (string | null)[] = []
     server.use(
-      http.get(`${API}/admin/exclusive-trips`, () => HttpResponse.json([trip()])),
-      http.put(`${API}/admin/exclusive-trips/5/quote`, async ({ request }) => {
-        quoteBody = await request.json()
-        return HttpResponse.json(
-          trip({ status: 'QUOTED', agreedTime: '09:00:00', quotedPrice: 90000 }),
-        )
+      http.get(`${API}/admin/exclusive-trips`, ({ request }) => {
+        requestedStatuses.push(new URL(request.url).searchParams.get('status'))
+        return HttpResponse.json([trip({ status: 'CONFIRMED', quotedPrice: 90000 })])
       }),
       ...asAdmin,
     )
-    const user = userEvent.setup()
     renderApp('/admin/exclusivos')
 
     const card = await screen.findByRole('article', { name: 'Viaje exclusivo de Ana Pérez' })
-    const time = within(card).getByLabelText('Hora acordada')
-    expect(time).toHaveValue('08:30')
-
-    await user.type(within(card).getByLabelText('Precio'), '90000')
-    await user.clear(time)
-    await user.type(time, '09:00')
-    await user.click(within(card).getByRole('button', { name: 'Enviar cotización' }))
-
-    await waitFor(() => expect(quoteBody).toEqual({ price: 90000, agreedTime: '09:00' }))
+    expect(within(card).getByText(/\$\s?90\.000/)).toBeInTheDocument()
+    expect(within(card).queryByLabelText('Precio')).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Cancelar viaje' })).toBeInTheDocument()
+    expect(requestedStatuses[0]).toBe('CONFIRMED')
   })
 
   it('completes a confirmed trip', async () => {
