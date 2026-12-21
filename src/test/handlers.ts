@@ -24,13 +24,9 @@ export function loggedInAs(user: typeof admin) {
   return http.get(`${API}/users/me`, () => HttpResponse.json(user))
 }
 
-/** Admin agenda with nothing on the requested day. */
-export const emptyAgenda = http.get(`${API}/admin/agenda`, ({ request }) =>
-  HttpResponse.json({
-    date: new URL(request.url).searchParams.get('date'),
-    slots: [],
-    exclusiveTrips: [],
-  }),
+/** "Puerta a puerta" with no bookings on the requested day. */
+export const noDoorToDoorBookings = http.get(`${API}/admin/door-to-door-bookings`, () =>
+  HttpResponse.json([]),
 )
 
 /** Brand and catalog of the test company (what visitors see on the home page). */

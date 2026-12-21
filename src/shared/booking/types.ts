@@ -7,10 +7,14 @@ export interface CustomerContact {
   readonly email: string | null
 }
 
+/** Where the customer receives their booking code. */
+export type ContactChannel = 'WHATSAPP' | 'SMS'
+
 export interface NewCustomer {
   readonly name: string
   readonly phone: string
   readonly email?: string
+  readonly notifyBy: ContactChannel
 }
 
 /** Common part of every booking (trip, parcel, exclusive trip). */

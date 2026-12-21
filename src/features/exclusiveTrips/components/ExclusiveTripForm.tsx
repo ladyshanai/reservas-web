@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
-import type { CreatedBooking } from '../../../shared/booking/types'
+import type { ContactChannel, CreatedBooking } from '../../../shared/booking/types'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
 import {
   CUSTOMER_SERVER_FIELDS,
@@ -22,7 +22,8 @@ export interface ExclusiveTripFormProps {
   readonly day: AvailableDay
   /** Price per trip in force that day; null when the company has not set one. */
   readonly price: OfferingRate | null
-  readonly onBooked: (created: CreatedBooking) => void
+  /** Gets the new booking and where its code was sent. */
+  readonly onBooked: (created: CreatedBooking, codeSentBy: ContactChannel) => void
 }
 
 const DIRECTION_OPTIONS = Object.entries(TRIP_DIRECTION_LABELS).map(([value, label]) => ({
@@ -70,7 +71,7 @@ export function ExclusiveTripForm({ day, price, onBooked }: ExclusiveTripFormPro
         customer: toNewCustomer(customer),
       },
       {
-        onSuccess: onBooked,
+        onSuccess: (created, request) => onBooked(created, request.customer.notifyBy),
         onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
       },
     )

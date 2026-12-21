@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
-import type { CreatedBooking } from '../../../shared/booking/types'
+import type { ContactChannel, CreatedBooking } from '../../../shared/booking/types'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
 import {
   CUSTOMER_SERVER_FIELDS,
@@ -26,7 +26,8 @@ import { parcelSchema, type ParcelFormValues } from '../schemas'
 
 export interface ParcelFormProps {
   readonly slot: Slot
-  readonly onRequested: (created: CreatedBooking) => void
+  /** Gets the new booking and where its code was sent. */
+  readonly onRequested: (created: CreatedBooking, codeSentBy: ContactChannel) => void
 }
 
 const TYPE_OPTIONS = Object.entries(PARCEL_TYPE_LABELS).map(([value, label]) => ({ value, label }))
@@ -82,7 +83,7 @@ export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
         declaredAmount: values.cashEnvelope ? parseAmount(declaredAmount) : undefined,
       },
       {
-        onSuccess: onRequested,
+        onSuccess: (created, request) => onRequested(created, request.customer.notifyBy),
         onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
       },
     )

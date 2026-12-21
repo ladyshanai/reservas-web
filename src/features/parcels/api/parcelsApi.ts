@@ -1,4 +1,5 @@
 import { apiRequest, publicPath } from '../../../shared/api'
+import type { CalendarDay, DateRange } from '../../../shared/booking/calendar'
 import type { CreatedBooking } from '../../../shared/booking/types'
 import type { Slot } from '../../catalog'
 import type { NewParcel } from '../types'
@@ -10,6 +11,12 @@ export function getParcelSlots(
 ): Promise<Slot[]> {
   const query = new URLSearchParams(range)
   return apiRequest<Slot[]>(publicPath(`/parcel-slots?${query}`), { signal })
+}
+
+/** Days with departures: AVAILABLE if one still takes parcels, FULL if the company closed all. */
+export function getParcelCalendar(range: DateRange, signal?: AbortSignal): Promise<CalendarDay[]> {
+  const query = new URLSearchParams(range)
+  return apiRequest<CalendarDay[]>(publicPath(`/parcel-calendar?${query}`), { signal })
 }
 
 export function createParcel(parcel: NewParcel): Promise<CreatedBooking> {

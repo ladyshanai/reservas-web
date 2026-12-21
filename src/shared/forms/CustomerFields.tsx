@@ -1,6 +1,11 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
-import { TextField } from '../ui'
-import type { CustomerFormValues } from './customer'
+import { RadioGroupField, TextField } from '../ui'
+import { CONTACT_CHANNEL_LABELS, type CustomerFormValues } from './customer'
+
+const CHANNEL_OPTIONS = Object.entries(CONTACT_CHANNEL_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}))
 
 /** Any form with the customer's contact data under "customer". */
 interface WithCustomer {
@@ -33,9 +38,15 @@ export function CustomerFields<T extends WithCustomer>({
         type="tel"
         inputMode="tel"
         autoComplete="tel"
-        hint="Con este teléfono y el código de reserva vas a poder consultarla."
+        hint="Celular con código de área, sin 0 ni 15. Con este teléfono y el código de reserva vas a poder consultarla."
         error={errors.customer?.phone?.message}
         {...registerField('customer.phone')}
+      />
+      <RadioGroupField
+        legend="¿Por dónde te mandamos el código de reserva?"
+        options={CHANNEL_OPTIONS}
+        error={errors.customer?.notifyBy?.message}
+        {...registerField('customer.notifyBy')}
       />
       <TextField
         label="Email (opcional)"

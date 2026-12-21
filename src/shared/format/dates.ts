@@ -57,3 +57,27 @@ const CLOCK = new Intl.DateTimeFormat('es-AR', {
 export function formatClockTime(isoInstant: string): string {
   return CLOCK.format(new Date(isoInstant))
 }
+
+/** First day of the month of the given date, as "YYYY-MM-01". */
+export function startOfMonth(isoDate: string): string {
+  return `${isoDate.slice(0, 7)}-01`
+}
+
+/** Same day count moved by whole months, always landing on the 1st: "2026-12-01" + 1 -> "2027-01-01". */
+export function addMonths(isoMonthStart: string, months: number): string {
+  const date = parseIsoDate(isoMonthStart)
+  return toIsoDate(new Date(date.getFullYear(), date.getMonth() + months, 1))
+}
+
+/** Every day of the month, as "YYYY-MM-DD". */
+export function daysOfMonth(isoMonthStart: string): string[] {
+  const first = parseIsoDate(isoMonthStart)
+  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  return Array.from({ length: count }, (_, index) => toIsoDate(addDays(first, index)))
+}
+
+/** "Lunes 14 de diciembre", for titles. */
+export function formatDayTitle(isoDate: string): string {
+  const text = formatLongDate(isoDate)
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

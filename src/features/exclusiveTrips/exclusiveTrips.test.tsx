@@ -1,9 +1,17 @@
-import { screen, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { csrfHandler, problem } from '../../test/handlers'
-import { created, fillCustomer, PUBLIC, SENT_CUSTOMER } from '../../test/publicApi'
+import {
+  calendarDays,
+  created,
+  fillCustomer,
+  freezeToday,
+  openDay,
+  PUBLIC,
+  SENT_CUSTOMER,
+} from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { Offering, OfferingRate } from '../catalog'
@@ -27,8 +35,19 @@ const rates: OfferingRate[] = [
   { variant: 'STANDARD', amount: 100000, currency: 'ARS', validFrom: '2026-12-16' },
 ]
 
+/** Tuesday 15 and Thursday 17 are free; Saturday 19 already has a trip. */
+const tripCalendar = http.get(`${PUBLIC}/exclusive-trips/calendar`, ({ request }) => {
+  const month = new URL(request.url).searchParams.get('from')?.slice(0, 7)
+  return HttpResponse.json(
+    calendarDays(['2026-12-15', '2026-12-17', '2027-01-02'], ['2026-12-19']).filter(
+      (day) => day.date.slice(0, 7) === month,
+    ),
+  )
+})
+
 function catalog(tripRates: OfferingRate[] = rates) {
   return [
+    tripCalendar,
     http.get(`${PUBLIC}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
     http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([exclusive])),
     http.get(`${PUBLIC}/offerings/3/rates`, () => HttpResponse.json(tripRates)),
@@ -46,14 +65,46 @@ async function fillTripForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('exclusive trip request', () => {
-  it('shows only the available days, grouped by month', async () => {
+  beforeEach(freezeToday)
+
+  it('shows free days in green and taken days in red, month by month', async () => {
     server.use(...catalog())
+    const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
-    const december = await screen.findByRole('region', { name: /diciembre de 2026/i })
-    expect(within(december).getAllByRole('button')).toHaveLength(2)
-    expect(screen.getByRole('region', { name: /enero de 2027/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /martes 15 de diciembre/i })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: 'martes 15 de diciembre, disponible' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'sábado 19 de diciembre, sin lugar' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    // Today and the past cannot be booked.
+    expect(
+      screen.getByRole('button', { name: 'jueves 10 de diciembre, sin servicio' }),
+    ).toHaveAttribute('aria-current', 'date')
+    expect(screen.getByRole('button', { name: 'Mes anterior' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Mes siguiente' }))
+    expect(
+      await screen.findByRole('button', { name: 'sábado 2 de enero, disponible' }),
+    ).toBeInTheDocument()
+  })
+
+  it('moves through the days with the arrow keys without choosing them', async () => {
+    server.use(...catalog())
+    const user = userEvent.setup()
+    renderApp('/viaje-exclusivo')
+
+    const tuesday = await screen.findByRole('button', {
+      name: 'martes 15 de diciembre, disponible',
+    })
+    tuesday.focus()
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(screen.getByRole('button', { name: 'jueves 17 de diciembre, disponible' })).toHaveFocus()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('dialog')).toHaveAccessibleName('Jueves 17 de diciembre')
   })
 
   it('books a day at its fixed price and shows the booking code', async () => {
@@ -70,7 +121,7 @@ describe('exclusive trip request', () => {
     const user = userEvent.setup()
     const { router } = renderApp('/viaje-exclusivo')
 
-    await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+    await openDay(user, 'martes 15 de diciembre')
     expect(await screen.findByText(/Total: \$\s?90\.000 por el viaje/)).toBeInTheDocument()
     await fillTripForm(user)
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
@@ -96,7 +147,7 @@ describe('exclusive trip request', () => {
     const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
-    await user.click(await screen.findByRole('button', { name: /jueves 17 de diciembre/i }))
+    await openDay(user, 'jueves 17 de diciembre')
 
     expect(await screen.findByText(/Total: \$\s?100\.000 por el viaje/)).toBeInTheDocument()
   })
@@ -106,7 +157,7 @@ describe('exclusive trip request', () => {
     const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
-    await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+    await openDay(user, 'martes 15 de diciembre')
 
     expect(await screen.findByText(/todavía no tiene precio/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reservar y pagar' })).toBeDisabled()
@@ -117,7 +168,7 @@ describe('exclusive trip request', () => {
     const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
-    await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+    await openDay(user, 'martes 15 de diciembre')
     await fillTripForm(user)
     await user.clear(screen.getByLabelText('Pasajeros'))
     await user.type(screen.getByLabelText('Pasajeros'), '5')
@@ -137,7 +188,7 @@ describe('exclusive trip request', () => {
     const user = userEvent.setup()
     renderApp('/viaje-exclusivo')
 
-    await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+    await openDay(user, 'martes 15 de diciembre')
     await fillTripForm(user)
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 

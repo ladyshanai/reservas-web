@@ -4,7 +4,7 @@ import { ADMIN_EXCLUSIVE_TRIPS_PATH, ADMIN_PARCELS_PATH, ADMIN_PATH } from '../p
 import { SETTINGS_PATH } from '../settings/paths'
 
 const LINKS = [
-  { to: ADMIN_PATH, label: 'Agenda', end: true },
+  { to: ADMIN_PATH, label: 'Puerta a puerta', end: true },
   { to: ADMIN_PARCELS_PATH, label: 'Paquetes', end: false },
   { to: ADMIN_EXCLUSIVE_TRIPS_PATH, label: 'Exclusivos', end: false },
   { to: SETTINGS_PATH, label: 'Configuración', end: false },

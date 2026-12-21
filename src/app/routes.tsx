@@ -6,7 +6,7 @@ import {
   AdminExclusiveTripsPage,
   AdminLayout,
   AdminParcelsPage,
-  AgendaPage,
+  DoorToDoorPage,
   BLOCKED_PERIODS_PATH,
   BlockedPeriodsTab,
   RATES_PATH,
@@ -58,7 +58,7 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
         children: [
-          { path: ADMIN_PATH, element: <AgendaPage /> },
+          { path: ADMIN_PATH, element: <DoorToDoorPage /> },
           { path: ADMIN_PARCELS_PATH, element: <AdminParcelsPage /> },
           { path: ADMIN_EXCLUSIVE_TRIPS_PATH, element: <AdminExclusiveTripsPage /> },
           {

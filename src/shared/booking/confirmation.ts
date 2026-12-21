@@ -1,4 +1,4 @@
-import type { BookingAccess, BookingSummary, CreatedBooking } from './types'
+import type { BookingAccess, BookingSummary, ContactChannel, CreatedBooking } from './types'
 
 /**
  * Navigation state of the confirmation screen. It lives only in the browser history:
@@ -8,10 +8,16 @@ export interface ConfirmationState {
   readonly booking: BookingSummary
   readonly kind: CreatedBooking['kind']
   readonly nextStep: string
+  /** Where the code was sent, to tell the customer where to look for it. */
+  readonly codeSentBy: ContactChannel
 }
 
-export function confirmationState(created: CreatedBooking, nextStep: string): ConfirmationState {
-  return { booking: created.booking, kind: created.kind, nextStep }
+export function confirmationState(
+  created: CreatedBooking,
+  nextStep: string,
+  codeSentBy: ContactChannel,
+): ConfirmationState {
+  return { booking: created.booking, kind: created.kind, nextStep, codeSentBy }
 }
 
 export function readConfirmation(state: unknown): ConfirmationState | null {
@@ -19,7 +25,9 @@ export function readConfirmation(state: unknown): ConfirmationState | null {
     return null
   }
   const candidate = state as Partial<ConfirmationState>
-  return typeof candidate.booking?.code === 'string' && typeof candidate.nextStep === 'string'
+  return typeof candidate.booking?.code === 'string' &&
+    typeof candidate.nextStep === 'string' &&
+    (candidate.codeSentBy === 'WHATSAPP' || candidate.codeSentBy === 'SMS')
     ? (candidate as ConfirmationState)
     : null
 }

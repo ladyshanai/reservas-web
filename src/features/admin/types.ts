@@ -25,30 +25,33 @@ export interface AdminExclusiveTrip {
   readonly trip: ExclusiveTrip
 }
 
-export interface AgendaPassenger {
+/** One door-to-door booking in the "Puerta a puerta" view, with its departure. */
+export interface DoorToDoorBooking {
   readonly bookingId: number
   readonly bookingCode: string
   readonly status: BookingStatus
   readonly seats: number
   readonly customer: CustomerContact
+  readonly departureTime: string
+  readonly route: string | null
+  readonly offeringName: string
   readonly originAddress: string
   readonly destinationAddress: string
   readonly flightCode: string | null
 }
 
+/** A departure of the day and whether it still takes parcels (only what the panel uses). */
 export interface AgendaSlot {
   readonly slot: AdminSlot
   readonly offeringName: string
-  readonly passengers: readonly AgendaPassenger[]
-  readonly parcels: readonly AdminParcel[]
   /** The company no longer takes new parcels on this departure. */
   readonly parcelsClosed: boolean
 }
 
+/** Departures of one day, for the company's actions on them. */
 export interface Agenda {
   readonly date: string
   readonly slots: readonly AgendaSlot[]
-  readonly exclusiveTrips: readonly AdminExclusiveTrip[]
 }
 
 /** A booking cancelled together with its departure: Carlos calls these customers. */

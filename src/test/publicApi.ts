@@ -1,5 +1,7 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
+import { expect, vi } from 'vitest'
+import type { CalendarDay } from '../shared/booking/calendar'
 import type { BookingKind, BookingSummary, CreatedBooking } from '../shared/booking/types'
 import type { ExclusiveTrip } from '../features/exclusiveTrips'
 import type { Parcel } from '../features/parcels'
@@ -51,8 +53,8 @@ export async function fillCustomer(user: UserEvent, email = '') {
   }
 }
 
-/** What the forms send as "customer" after fillCustomer. */
-export const SENT_CUSTOMER = { name: 'Ana Pérez', phone: '2474 55-1234' }
+/** What the forms send as "customer" after fillCustomer (the code goes by WhatsApp unless changed). */
+export const SENT_CUSTOMER = { name: 'Ana Pérez', phone: '2474 55-1234', notifyBy: 'WHATSAPP' }
 
 export function parcelFixture(overrides: Partial<Parcel> = {}): Parcel {
   return {
@@ -97,4 +99,32 @@ export function tripFixture(overrides: Partial<ExclusiveTrip> = {}): ExclusiveTr
     quotedPrice: 90000,
     ...overrides,
   }
+}
+
+/**
+ * The booking calendars open on today's month: these tests live on Thursday 10 December 2026.
+ * Only Date is faked, so user events and requests keep their real timers (setup.ts restores it).
+ */
+export function freezeToday() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 10, 12))
+}
+
+/** Calendar days as the backend sends them. */
+export function calendarDays(available: string[], full: string[] = []): CalendarDay[] {
+  return [
+    ...available.map((date) => ({ date, status: 'AVAILABLE' as const })),
+    ...full.map((date) => ({ date, status: 'FULL' as const })),
+  ].sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * Taps a green day of the calendar (e.g. "lunes 14 de diciembre") and returns the modal it opens,
+ * once its content has loaded.
+ */
+export async function openDay(user: UserEvent, day: string) {
+  await user.click(await screen.findByRole('button', { name: `${day}, disponible` }))
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() => expect(within(dialog).queryByText(/^Cargando/)).not.toBeInTheDocument())
+  return dialog
 }

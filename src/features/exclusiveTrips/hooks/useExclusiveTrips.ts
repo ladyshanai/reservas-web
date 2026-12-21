@@ -5,6 +5,7 @@ import type { NewExclusiveTrip } from '../types'
 export const exclusiveTripKeys = {
   all: ['exclusive-trips'] as const,
   availableDays: ['exclusive-trips', 'available-days'] as const,
+  calendar: ['exclusive-trips', 'calendar'] as const,
 }
 
 export function useAvailableDays() {

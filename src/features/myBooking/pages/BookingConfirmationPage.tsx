@@ -1,6 +1,8 @@
 import { Link, Navigate, useLocation } from 'react-router'
 import { accessState, readConfirmation } from '../../../shared/booking/confirmation'
+import { CONTACT_CHANNEL_LABELS } from '../../../shared/forms/customer'
 import { formatBookingCode } from '../../../shared/format/bookingCode'
+import { maskPhone } from '../../../shared/format/phone'
 import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import { MY_BOOKING_PATH } from '../../../shared/routing/paths'
 import { Card } from '../../../shared/ui'
@@ -17,7 +19,7 @@ export function BookingConfirmationPage() {
     // Opened directly (no booking just made): the lookup page is the useful place.
     return <Navigate to={MY_BOOKING_PATH} replace />
   }
-  const { booking, nextStep } = confirmation
+  const { booking, nextStep, codeSentBy } = confirmation
   const access = { code: booking.code, phone: booking.customer.phone }
   const awaitingPayment = booking.status === 'PENDING_PAYMENT'
 
@@ -35,7 +37,9 @@ export function BookingConfirmationPage() {
         </p>
       </div>
       <p className="text-sm text-slate-700">
-        Anotalo o sacale una captura. Con el código y tu teléfono podés consultarla en “Mi reserva”.
+        Te lo mandamos por {CONTACT_CHANNEL_LABELS[codeSentBy]} al{' '}
+        {maskPhone(booking.customer.phone)}. Si no te llega, anotalo o sacale una captura. Con el
+        código y tu teléfono podés consultarla en “Mi reserva”.
       </p>
       <p className="text-slate-600 first-letter:uppercase">
         {booking.offeringName}, {formatLongDate(booking.date)}

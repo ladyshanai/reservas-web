@@ -1,3 +1,4 @@
+export { getOfferingCalendar } from './api/catalogApi'
 export { catalogKeys } from './hooks/catalogKeys'
 export { OfferingPicker, type OfferingPickerProps } from './components/OfferingPicker'
 export { SlotPicker, type SlotPickerProps } from './components/SlotPicker'
@@ -6,7 +7,6 @@ export {
   useOfferings,
   useOfferingsWithCode,
   useSlots,
-  useUpcomingRange,
 } from './hooks/useCatalogQueries'
 export { OFFERING_CODES, STANDARD_VARIANT, priceUnit } from './offeringCodes'
 export { rateOn } from './pricing'

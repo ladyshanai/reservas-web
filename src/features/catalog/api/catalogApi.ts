@@ -1,4 +1,5 @@
 import { apiRequest, publicPath } from '../../../shared/api'
+import type { CalendarDay, DateRange } from '../../../shared/booking/calendar'
 import type { Offering, OfferingRate, Slot } from '../types'
 
 export function getOfferings(signal?: AbortSignal): Promise<Offering[]> {
@@ -19,4 +20,16 @@ export function getOfferingRates(
   signal?: AbortSignal,
 ): Promise<OfferingRate[]> {
   return apiRequest<OfferingRate[]>(publicPath(`/offerings/${offeringId}/rates`), { signal })
+}
+
+/** Days of the range with departures: AVAILABLE if one still has seats, FULL if all are full. */
+export function getOfferingCalendar(
+  offeringId: number,
+  range: DateRange,
+  signal?: AbortSignal,
+): Promise<CalendarDay[]> {
+  const query = new URLSearchParams(range)
+  return apiRequest<CalendarDay[]>(publicPath(`/offerings/${offeringId}/calendar?${query}`), {
+    signal,
+  })
 }

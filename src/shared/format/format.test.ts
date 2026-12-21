@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDays, formatLongDate, formatTime, parseIsoDate, toIsoDate } from './dates'
 import { formatMoney } from './money'
+import { maskPhone } from './phone'
 
 describe('dates', () => {
   it('round-trips calendar dates without shifting the day', () => {
@@ -20,5 +21,11 @@ describe('dates', () => {
 describe('formatMoney', () => {
   it('formats Argentine pesos', () => {
     expect(formatMoney(15000)).toMatch(/^\$\s?15\.000$/)
+  })
+})
+
+describe('maskPhone', () => {
+  it('shows only the last 4 digits', () => {
+    expect(maskPhone('2474 55-1234')).toBe('••••1234')
   })
 })

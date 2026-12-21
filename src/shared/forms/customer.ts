@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { NewCustomer } from '../booking/types'
+import type { ContactChannel, NewCustomer } from '../booking/types'
 import { requiredText } from './fieldRules'
 
 // Same rules as the backend (CustomerRequest).
@@ -12,6 +12,13 @@ export function phoneField(message: string) {
   return z.string().trim().min(1, message).regex(PHONE_PATTERN, 'El teléfono no es válido')
 }
 
+export const CONTACT_CHANNEL_LABELS: Record<ContactChannel, string> = {
+  WHATSAPP: 'WhatsApp',
+  SMS: 'SMS',
+}
+
+const CONTACT_CHANNELS = ['WHATSAPP', 'SMS'] as const satisfies readonly ContactChannel[]
+
 export const customerSchema = z.object({
   name: requiredText('El nombre es obligatorio', 120),
   phone: phoneField('El teléfono es obligatorio'),
@@ -20,15 +27,26 @@ export const customerSchema = z.object({
     .trim()
     .max(254, 'Admite hasta 254 caracteres')
     .refine((value) => value === '' || EMAIL.safeParse(value).success, 'El email no es válido'),
+  notifyBy: z.enum(CONTACT_CHANNELS, 'Elegí cómo recibir el código'),
 })
 
 export type CustomerFormValues = z.input<typeof customerSchema>
 
-export const EMPTY_CUSTOMER: CustomerFormValues = { name: '', phone: '', email: '' }
+export const EMPTY_CUSTOMER: CustomerFormValues = {
+  name: '',
+  phone: '',
+  email: '',
+  notifyBy: 'WHATSAPP',
+}
 
 /** Fields the backend validates inside "customer", for applyFieldErrors. */
-export const CUSTOMER_SERVER_FIELDS = ['customer.name', 'customer.phone', 'customer.email'] as const
+export const CUSTOMER_SERVER_FIELDS = [
+  'customer.name',
+  'customer.phone',
+  'customer.email',
+  'customer.notifyBy',
+] as const
 
-export function toNewCustomer({ name, phone, email }: CustomerFormValues): NewCustomer {
-  return { name: name.trim(), phone: phone.trim(), email: email.trim() || undefined }
+export function toNewCustomer({ name, phone, email, notifyBy }: CustomerFormValues): NewCustomer {
+  return { name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, notifyBy }
 }

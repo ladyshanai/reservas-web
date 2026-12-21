@@ -1,6 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
-import { addDays, toIsoDate } from '../../../shared/format/dates'
 import { getOfferingRates, getOfferings, getSlots } from '../api/catalogApi'
 import { catalogKeys } from './catalogKeys'
 
@@ -35,15 +33,4 @@ export function useOfferingRates(offeringId: number | null) {
     queryFn: ({ signal }) => getOfferingRates(offeringId!, signal),
     enabled: offeringId !== null,
   })
-}
-
-function rangeFromToday(days: number) {
-  const today = new Date()
-  return { from: toIsoDate(today), to: toIsoDate(addDays(today, days)) }
-}
-
-/** Date range from today, fixed for the lifetime of the component. */
-export function useUpcomingRange(days: number) {
-  const [range] = useState(() => rangeFromToday(days))
-  return range
 }

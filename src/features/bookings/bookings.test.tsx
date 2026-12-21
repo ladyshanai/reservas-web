@@ -1,9 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { csrfHandler, problem } from '../../test/handlers'
-import { created, fillCustomer, PENDING_PAYMENT, PUBLIC, SENT_CUSTOMER } from '../../test/publicApi'
+import {
+  calendarDays,
+  created,
+  fillCustomer,
+  freezeToday,
+  openDay,
+  PENDING_PAYMENT,
+  PUBLIC,
+  SENT_CUSTOMER,
+} from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { Offering, OfferingRate, Slot } from '../catalog'
@@ -35,19 +44,29 @@ const fridaySlot: Slot = {
   route: 'Capital a Rojas',
   freeSeats: 2,
 }
+const fridayEvening: Slot = { ...fridaySlot, id: 12, departureTime: '20:00:00', freeSeats: 3 }
 const rates: OfferingRate[] = [
   { variant: 'STANDARD', amount: 15000, currency: 'ARS', validFrom: '2026-12-01' },
   { variant: 'STANDARD', amount: 18000, currency: 'ARS', validFrom: '2026-12-16' },
 ]
+
+/** Answers the slots of the asked day only, as the backend does with from=to=day. */
+function slotsOfDay(slots: Slot[]) {
+  return http.get(`${PUBLIC}/offerings/1/slots`, ({ request }) => {
+    const day = new URL(request.url).searchParams.get('from')
+    return HttpResponse.json(slots.filter((slot) => slot.date === day))
+  })
+}
 
 /** Shared handlers. Put test-specific overrides BEFORE them in server.use: the first match wins. */
 function bookingFlowHandlers(options: { slots?: Slot[]; rates?: OfferingRate[] } = {}) {
   return [
     csrfHandler,
     http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor, exclusive])),
-    http.get(`${PUBLIC}/offerings/1/slots`, () =>
-      HttpResponse.json(options.slots ?? [mondaySlot, fridaySlot]),
+    http.get(`${PUBLIC}/offerings/1/calendar`, () =>
+      HttpResponse.json(calendarDays(['2026-12-14', '2026-12-18'], ['2026-12-16'])),
     ),
+    slotsOfDay(options.slots ?? [mondaySlot, fridaySlot]),
     http.get(`${PUBLIC}/offerings/1/rates`, () => HttpResponse.json(options.rates ?? rates)),
   ]
 }
@@ -57,20 +76,60 @@ function moneyPattern(amount: string) {
 }
 
 describe('door-to-door booking', () => {
-  it('shows departures grouped by day with the price in force on each date', async () => {
-    server.use(...bookingFlowHandlers())
+  beforeEach(freezeToday)
 
+  it('shows the month with green days to book, red full days and grey days without service', async () => {
+    server.use(...bookingFlowHandlers())
+    const user = userEvent.setup()
     renderApp('/reservar')
 
-    const monday = await screen.findByRole('region', { name: 'lunes 14 de diciembre' })
-    const mondayButton = within(monday).getByRole('button', { name: /03:00 · Rojas a Capital/ })
-    expect(mondayButton).toHaveTextContent('4 lugares libres')
-    expect(mondayButton).toHaveTextContent(moneyPattern('15.000'))
+    expect(await screen.findByText('diciembre de 2026')).toBeInTheDocument()
+    const full = await screen.findByRole('button', { name: 'miércoles 16 de diciembre, sin lugar' })
+    expect(full).toHaveAttribute('aria-disabled', 'true')
+    expect(
+      screen.getByRole('button', { name: 'martes 15 de diciembre, sin servicio' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'lunes 14 de diciembre, disponible' })).toBeEnabled()
+    expect(screen.getByText('Sin lugar')).toBeInTheDocument()
 
-    const friday = screen.getByRole('region', { name: 'viernes 18 de diciembre' })
-    expect(within(friday).getByRole('button')).toHaveTextContent(moneyPattern('18.000'))
+    // Neither a full day nor a day without service opens the form.
+    await user.click(full)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     // Only fixed-price offerings are bookable here, and with one there is nothing to choose.
     expect(screen.queryByRole('button', { name: 'Viaje exclusivo' })).not.toBeInTheDocument()
+  })
+
+  it('opens the form of the day in a modal, with the price in force on that date', async () => {
+    server.use(...bookingFlowHandlers())
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    const monday = await openDay(user, 'lunes 14 de diciembre')
+    expect(monday).toHaveAccessibleName('Lunes 14 de diciembre')
+    expect(await within(monday).findByText(/03:00 · Rojas a Capital/)).toBeInTheDocument()
+    expect(within(monday).getByText(/4 lugares libres/)).toHaveTextContent(moneyPattern('15.000'))
+    expect(within(monday).getByLabelText('Lugares')).toBeInTheDocument()
+
+    await user.click(within(monday).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    const friday = await openDay(user, 'viernes 18 de diciembre')
+    expect(await within(friday).findByText(/2 lugares libres/)).toHaveTextContent(
+      moneyPattern('18.000'),
+    )
+  })
+
+  it('asks for the departure first when the day has more than one', async () => {
+    server.use(...bookingFlowHandlers({ slots: [mondaySlot, fridaySlot, fridayEvening] }))
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    const friday = await openDay(user, 'viernes 18 de diciembre')
+    await within(friday).findByRole('button', { name: /16:00 · Capital a Rojas/ })
+    expect(within(friday).queryByLabelText('Lugares')).not.toBeInTheDocument()
+
+    await user.click(within(friday).getByRole('button', { name: /20:00 · Capital a Rojas/ }))
+    expect(within(friday).getByLabelText('Lugares')).toHaveAccessibleDescription(/Hasta 3\./)
   })
 
   it('books a departure without an account and shows the booking code', async () => {
@@ -85,8 +144,8 @@ describe('door-to-door booking', () => {
     const user = userEvent.setup()
     const { router } = renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
-    const seats = screen.getByLabelText('Lugares')
+    await openDay(user, 'lunes 14 de diciembre')
+    const seats = await screen.findByLabelText('Lugares')
     await user.clear(seats)
     await user.type(seats, '2')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123, Rojas')
@@ -104,6 +163,7 @@ describe('door-to-door booking', () => {
     expect(screen.getByText(/Falta pagar \$\s?30\.000/)).toBeInTheDocument()
     expect(screen.getByText(/Te guardamos el lugar hasta las \d\d:\d\d/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeInTheDocument()
+    expect(screen.getByText(/Te lo mandamos por WhatsApp al ••••\d{4}\./)).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/reserva-confirmada')
     expect(sentBody).toEqual({
       slotId: 10,
@@ -127,7 +187,7 @@ describe('door-to-door booking', () => {
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
     await user.type(screen.getByLabelText('Dirección de destino'), 'Corrientes 456')
     await fillCustomer(user)
@@ -138,13 +198,37 @@ describe('door-to-door booking', () => {
     expect(sentBody.customer).toEqual(SENT_CUSTOMER)
   })
 
+  it('sends the booking code by SMS when the customer chooses it', async () => {
+    let sentBody: Record<string, unknown> = {}
+    server.use(
+      ...bookingFlowHandlers(),
+      http.post(`${PUBLIC}/bookings`, async ({ request }) => {
+        sentBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(created('DOOR_TO_DOOR', PENDING_PAYMENT), { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    await openDay(user, 'lunes 14 de diciembre')
+    await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
+    await user.type(screen.getByLabelText('Dirección de destino'), 'Corrientes 456')
+    await fillCustomer(user)
+    expect(screen.getByRole('radio', { name: 'WhatsApp' })).toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'SMS' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
+
+    expect(await screen.findByText(/Te lo mandamos por SMS al ••••\d{4}\./)).toBeInTheDocument()
+    expect(sentBody.customer).toEqual({ ...SENT_CUSTOMER, notifyBy: 'SMS' })
+  })
+
   it('does not allow more seats than the free ones', async () => {
     server.use(...bookingFlowHandlers())
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /16:00 · Capital a Rojas/ }))
-    const seats = screen.getByLabelText('Lugares')
+    await openDay(user, 'viernes 18 de diciembre')
+    const seats = await screen.findByLabelText('Lugares')
     await user.clear(seats)
     await user.type(seats, '3')
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
@@ -159,7 +243,7 @@ describe('door-to-door booking', () => {
     server.use(
       http.get(`${PUBLIC}/offerings/1/slots`, () => {
         slotRequests += 1
-        return HttpResponse.json([mondaySlot, fridaySlot])
+        return HttpResponse.json([mondaySlot])
       }),
       http.post(`${PUBLIC}/bookings`, () =>
         problem(422, 'No hay lugares suficientes en esta salida.'),
@@ -169,7 +253,7 @@ describe('door-to-door booking', () => {
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
     await user.type(screen.getByLabelText('Dirección de destino'), 'Corrientes 456')
     await fillCustomer(user)
@@ -186,11 +270,11 @@ describe('door-to-door booking', () => {
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    const slot = await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ })
-    expect(slot).toHaveTextContent('Sin precio cargado')
-    await user.click(slot)
-
-    expect(screen.getByText(/Todavía no hay precio cargado para esta fecha/)).toBeInTheDocument()
+    const monday = await openDay(user, 'lunes 14 de diciembre')
+    expect(await within(monday).findByText(/Sin precio cargado/)).toBeInTheDocument()
+    expect(
+      within(monday).getByText(/Todavía no hay precio cargado para esta fecha/),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reservar y pagar' })).not.toBeInTheDocument()
   })
 
@@ -202,19 +286,21 @@ describe('door-to-door booking', () => {
     renderApp('/reservar')
 
     expect(
-      await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }),
+      await screen.findByRole('button', { name: 'lunes 14 de diciembre, disponible' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Viaje exclusivo' })).not.toBeInTheDocument()
   })
 })
 
 describe('customer data', () => {
+  beforeEach(freezeToday)
+
   it('asks for the name and a valid phone, but not for an email', async () => {
     server.use(...bookingFlowHandlers())
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await user.type(screen.getByLabelText('Teléfono'), 'abc')
     await user.type(screen.getByLabelText('Email (opcional)'), 'no-es-un-email')
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
@@ -236,7 +322,7 @@ describe('customer data', () => {
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
     await user.type(screen.getByLabelText('Dirección de destino'), 'Corrientes 456')
     await fillCustomer(user)
@@ -259,7 +345,7 @@ describe('customer data', () => {
     const user = userEvent.setup()
     renderApp('/reservar')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
     await user.type(screen.getByLabelText('Dirección de destino'), 'Corrientes 456')
     await fillCustomer(user)

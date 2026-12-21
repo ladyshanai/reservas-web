@@ -2,13 +2,20 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { API, admin, csrfHandler, emptyAgenda, loggedInAs, problem } from '../../test/handlers'
+import {
+  API,
+  admin,
+  csrfHandler,
+  noDoorToDoorBookings,
+  loggedInAs,
+  problem,
+} from '../../test/handlers'
 import { PUBLIC } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { ExclusiveTrip } from '../exclusiveTrips'
 import type { Parcel } from '../parcels'
-import type { AdminExclusiveTrip, AdminParcel, Agenda, AgendaSlot } from './types'
+import type { AdminExclusiveTrip, AdminParcel, AgendaSlot, DoorToDoorBooking } from './types'
 
 const ana = { name: 'Ana Pérez', phone: '2474 111222', email: null }
 
@@ -75,20 +82,24 @@ function agendaSlot(overrides: Partial<AgendaSlot> = {}): AgendaSlot {
       status: 'ACTIVE',
     },
     offeringName: 'Puerta a puerta',
-    passengers: [
-      {
-        bookingId: 1,
-        bookingCode: '55PQRSTU',
-        status: 'CONFIRMED',
-        seats: 2,
-        customer: { ...ana, email: 'ana@example.com' },
-        originAddress: 'San Martín 123',
-        destinationAddress: 'Aeroparque',
-        flightCode: null,
-      },
-    ],
-    parcels: [],
     parcelsClosed: false,
+    ...overrides,
+  }
+}
+
+function doorToDoorBooking(overrides: Partial<DoorToDoorBooking> = {}): DoorToDoorBooking {
+  return {
+    bookingId: 1,
+    bookingCode: '55PQRSTU',
+    status: 'CONFIRMED',
+    seats: 2,
+    customer: { ...ana, email: 'ana@example.com' },
+    departureTime: '03:00:00',
+    route: 'Rojas a Capital',
+    offeringName: 'Puerta a puerta',
+    originAddress: 'San Martín 123',
+    destinationAddress: 'Aeroparque',
+    flightCode: 'AR1234',
     ...overrides,
   }
 }
@@ -107,51 +118,139 @@ const asAdmin = [
   ),
 ]
 
-describe('admin agenda', () => {
-  it('shows the day in the URL with its passengers and moves to the next day', async () => {
-    const requestedDates: (string | null)[] = []
+describe('admin door to door', () => {
+  it('shows the confirmed bookings of the day from the URL and changes day with the calendar', async () => {
+    const requests: string[] = []
     server.use(
-      http.get(`${API}/admin/agenda`, ({ request }) => {
-        const date = new URL(request.url).searchParams.get('date')
-        requestedDates.push(date)
-        const agenda: Agenda = {
-          date: date ?? '',
-          slots: date === '2026-12-14' ? [agendaSlot()] : [],
-          exclusiveTrips: [],
-        }
-        return HttpResponse.json(agenda)
+      http.get(`${API}/admin/door-to-door-bookings`, ({ request }) => {
+        const params = new URL(request.url).searchParams
+        requests.push(`${params.get('date')} ${params.get('status')}`)
+        return HttpResponse.json(params.get('date') === '2026-12-14' ? [doorToDoorBooking()] : [])
       }),
       ...asAdmin,
     )
     const user = userEvent.setup()
     const { router } = renderApp('/admin?fecha=2026-12-14')
 
-    expect(
-      await screen.findByRole('heading', { name: /agenda del lunes 14 de diciembre/i }),
-    ).toBeInTheDocument()
-    const departure = await screen.findByRole('region', { name: '03:00 · Rojas a Capital' })
-    expect(within(departure).getByText('2 de 4 lugares')).toBeInTheDocument()
-    expect(within(departure).getByRole('link', { name: '2474 111222' })).toHaveAttribute(
+    expect(await screen.findByRole('heading', { name: 'Puerta a puerta', level: 1 })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'lunes 14 de diciembre' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByLabelText('Estado')).toHaveValue('CONFIRMED')
+    const booking = await screen.findByRole('article', {
+      name: '03:00 · Rojas a Capital · Ana Pérez',
+    })
+    expect(within(booking).getByText('Confirmada')).toBeInTheDocument()
+    expect(within(booking).getByRole('link', { name: '2474 111222' })).toHaveAttribute(
       'href',
       'tel:2474111222',
     )
-    expect(within(departure).getByRole('link', { name: 'ana@example.com' })).toHaveAttribute(
+    expect(within(booking).getByRole('link', { name: 'ana@example.com' })).toHaveAttribute(
       'href',
       'mailto:ana%40example.com',
     )
-    expect(within(departure).getByText('55PQ RSTU')).toBeInTheDocument()
+    expect(within(booking).getByText('55PQ RSTU')).toBeInTheDocument()
+    expect(within(booking).getByText(/San Martín 123 → Aeroparque · Vuelo AR1234/)).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Día siguiente' }))
+    await user.click(screen.getByRole('button', { name: 'martes 15 de diciembre' }))
 
-    expect(await screen.findByText('No hay salidas ni viajes este día.')).toBeInTheDocument()
-    expect(router.state.location.search).toBe('?fecha=2026-12-15')
-    expect(requestedDates).toEqual(['2026-12-14', '2026-12-15'])
+    expect(await screen.findByText('No hay reservas con este estado este día.')).toBeVisible()
+    expect(router.state.location.search).toBe('?fecha=2026-12-15&estado=CONFIRMED')
+    expect(requests).toEqual(['2026-12-14 CONFIRMED', '2026-12-15 CONFIRMED'])
+  })
+
+  it('filters by status and asks for every status with "Todos"', async () => {
+    const statuses: (string | null)[] = []
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, ({ request }) => {
+        const status = new URL(request.url).searchParams.get('status')
+        statuses.push(status)
+        return HttpResponse.json(
+          status === 'CANCELLED' ? [doorToDoorBooking({ status: 'CANCELLED' })] : [],
+        )
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    const { router } = renderApp('/admin?fecha=2026-12-14')
+
+    await user.selectOptions(await screen.findByLabelText('Estado'), 'Cancelada')
+    const booking = await screen.findByRole('article')
+    expect(within(booking).getByText('Cancelada')).toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Estado'), 'Todos')
+    await waitFor(() => expect(statuses).toEqual(['CONFIRMED', 'CANCELLED', null]))
+    expect(router.state.location.search).toBe('?fecha=2026-12-14&estado=todos')
+  })
+
+  it('ignores an unknown status in the URL and moves through months', async () => {
+    server.use(noDoorToDoorBookings, ...asAdmin)
+    const user = userEvent.setup()
+    renderApp('/admin?fecha=2026-12-14&estado=<script>')
+
+    expect(await screen.findByLabelText('Estado')).toHaveValue('CONFIRMED')
+    expect(screen.getByText('diciembre de 2026')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Mes siguiente' }))
+    expect(screen.getByText('enero de 2027')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'jueves 14 de enero' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('moves the day with the arrow keys', async () => {
+    server.use(noDoorToDoorBookings, ...asAdmin)
+    const user = userEvent.setup()
+    const { router } = renderApp('/admin?fecha=2026-12-31')
+
+    await user.click(await screen.findByRole('button', { name: 'jueves 31 de diciembre' }))
+    await user.keyboard('{ArrowRight}')
+
+    expect(router.state.location.search).toBe('?fecha=2027-01-01&estado=CONFIRMED')
+    expect(await screen.findByText('enero de 2027')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'viernes 1 de enero' })).toHaveFocus()
+  })
+})
+
+describe('admin departures of the day', () => {
+  async function openDepartures() {
+    const user = userEvent.setup()
+    renderApp('/admin?fecha=2026-12-14')
+    await user.click(await screen.findByRole('button', { name: 'Salidas del día' }))
+    return {
+      user,
+      dialog: await screen.findByRole('dialog', { name: 'Salidas del lunes 14 de diciembre' }),
+    }
+  }
+
+  it('opens in a modal with the departures of the chosen day and closes', async () => {
+    const dates: (string | null)[] = []
+    server.use(
+      noDoorToDoorBookings,
+      http.get(`${API}/admin/agenda`, ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date')
+        dates.push(date)
+        return HttpResponse.json({ date, slots: [agendaSlot()], exclusiveTrips: [] })
+      }),
+      ...asAdmin,
+    )
+    const { user, dialog } = await openDepartures()
+
+    const departure = await within(dialog).findByRole('region', { name: '03:00 · Rojas a Capital' })
+    expect(within(departure).getByText('2 de 4 lugares')).toBeInTheDocument()
+    expect(dates).toEqual(['2026-12-14'])
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('stops and resumes taking parcels on a departure', async () => {
     let closed = false
     const calls: string[] = []
     server.use(
+      noDoorToDoorBookings,
       http.get(`${API}/admin/agenda`, () =>
         HttpResponse.json({
           date: '2026-12-14',
@@ -171,10 +270,9 @@ describe('admin agenda', () => {
       }),
       ...asAdmin,
     )
-    const user = userEvent.setup()
-    renderApp('/admin?fecha=2026-12-14')
+    const { user, dialog } = await openDepartures()
 
-    await user.click(await screen.findByRole('button', { name: 'No recibir más paquetes' }))
+    await user.click(await within(dialog).findByRole('button', { name: 'No recibir más paquetes' }))
     expect(await screen.findByText('Esta salida no recibe más paquetes.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Volver a recibir paquetes' }))
@@ -187,6 +285,7 @@ describe('admin agenda', () => {
   it('cancels a departure after confirming and lists the customers to call', async () => {
     let cancelled = false
     server.use(
+      noDoorToDoorBookings,
       http.get(`${API}/admin/agenda`, () =>
         HttpResponse.json({
           date: '2026-12-14',
@@ -194,7 +293,6 @@ describe('admin agenda', () => {
             cancelled
               ? agendaSlot({
                   slot: { ...agendaSlot().slot, status: 'CANCELLED', bookedSeats: 0 },
-                  passengers: [],
                 })
               : agendaSlot(),
           ],
@@ -222,15 +320,14 @@ describe('admin agenda', () => {
       }),
       ...asAdmin,
     )
-    const user = userEvent.setup()
-    renderApp('/admin?fecha=2026-12-14')
+    const { user, dialog } = await openDepartures()
 
-    await user.click(await screen.findByRole('button', { name: 'Cancelar salida' }))
+    await user.click(await within(dialog).findByRole('button', { name: 'Cancelar salida' }))
     await user.click(screen.getByRole('button', { name: 'Sí, cancelar salida' }))
 
     const notice = await screen.findByText(/Avisales a estos clientes/)
     expect(within(notice.parentElement!).getByText('55PQ RSTU')).toBeInTheDocument()
-    expect(screen.getByText('Cancelada')).toBeInTheDocument()
+    expect(within(dialog).getByText('Cancelada')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Cancelar salida' })).not.toBeInTheDocument()
   })
 })
@@ -346,7 +443,7 @@ describe('admin exclusive trips', () => {
 describe('admin navigation', () => {
   it('moves between the sections from the menu', async () => {
     server.use(
-      emptyAgenda,
+      noDoorToDoorBookings,
       http.get(`${API}/admin/parcels`, () => HttpResponse.json([])),
       ...asAdmin,
     )
@@ -354,7 +451,7 @@ describe('admin navigation', () => {
     const { router } = renderApp('/admin')
 
     const nav = await screen.findByRole('navigation', { name: 'Panel de administración' })
-    expect(within(nav).getByRole('link', { name: 'Agenda' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Puerta a puerta' })).toHaveAttribute(
       'aria-current',
       'page',
     )

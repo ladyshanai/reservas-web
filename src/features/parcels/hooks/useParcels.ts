@@ -5,6 +5,7 @@ import type { NewParcel } from '../types'
 export const parcelKeys = {
   all: ['parcels'] as const,
   slots: (from: string, to: string) => ['parcels', 'slots', from, to] as const,
+  calendar: ['parcels', 'calendar'] as const,
 }
 
 export function useParcelSlots(from: string, to: string) {

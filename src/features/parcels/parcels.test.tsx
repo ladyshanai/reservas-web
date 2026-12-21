@@ -1,9 +1,17 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { csrfHandler, problem } from '../../test/handlers'
-import { created, fillCustomer, PUBLIC, SENT_CUSTOMER } from '../../test/publicApi'
+import {
+  calendarDays,
+  created,
+  fillCustomer,
+  freezeToday,
+  openDay,
+  PUBLIC,
+  SENT_CUSTOMER,
+} from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { Slot } from '../catalog'
@@ -15,6 +23,11 @@ const slot: Slot = {
   route: 'Rojas a Capital',
   freeSeats: 4,
 }
+
+/** Monday 14 takes parcels; on Tuesday 15 the company closed its departures. */
+const parcelCalendar = http.get(`${PUBLIC}/parcel-calendar`, () =>
+  HttpResponse.json(calendarDays(['2026-12-14'], ['2026-12-15'])),
+)
 
 async function fillParcelForm(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('radio', { name: 'Mediano' }))
@@ -29,9 +42,31 @@ async function fillParcelForm(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('parcel request', () => {
+  beforeEach(freezeToday)
+
+  it('paints the days whose departures no longer take parcels in red', async () => {
+    server.use(
+      parcelCalendar,
+      http.get(`${PUBLIC}/parcel-slots`, () => HttpResponse.json([])),
+    )
+    const user = userEvent.setup()
+    renderApp('/enviar-paquete')
+
+    const closed = await screen.findByRole('button', { name: 'martes 15 de diciembre, sin lugar' })
+    await user.click(closed)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // The departure may close while the customer looks at the calendar.
+    const monday = await openDay(user, 'lunes 14 de diciembre')
+    expect(
+      within(monday).getByText('Ese día ya no se reciben paquetes. Elegí otro día.'),
+    ).toBeInTheDocument()
+  })
+
   it('requests a quote on a departure and shows the booking code', async () => {
     let sentBody: unknown
     server.use(
+      parcelCalendar,
       http.get(`${PUBLIC}/parcel-slots`, () => HttpResponse.json([slot])),
       http.post(`${PUBLIC}/parcels`, async ({ request }) => {
         sentBody = await request.json()
@@ -51,7 +86,7 @@ describe('parcel request', () => {
     const user = userEvent.setup()
     const { router } = renderApp('/enviar-paquete')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     expect(
       await screen.findByText(/Precio base: Chico \$\s?3\.000 · Mediano \$\s?5\.000\./),
     ).toBeInTheDocument()
@@ -80,6 +115,7 @@ describe('parcel request', () => {
   it('asks for the amount of a cash envelope and sends it as a number', async () => {
     let sentBody: Record<string, unknown> = {}
     server.use(
+      parcelCalendar,
       http.get(`${PUBLIC}/parcel-slots`, () => HttpResponse.json([slot])),
       http.post(`${PUBLIC}/parcels`, async ({ request }) => {
         sentBody = (await request.json()) as Record<string, unknown>
@@ -90,7 +126,7 @@ describe('parcel request', () => {
     const user = userEvent.setup()
     renderApp('/enviar-paquete')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await fillParcelForm(user)
     await user.click(screen.getByLabelText('Es un sobre con dinero'))
     await user.click(screen.getByRole('button', { name: 'Pedir cotización' }))
@@ -109,13 +145,14 @@ describe('parcel request', () => {
 
   it('validates the required fields before calling the backend', async () => {
     server.use(
+      parcelCalendar,
       http.get(`${PUBLIC}/parcel-slots`, () => HttpResponse.json([slot])),
       csrfHandler,
     )
     const user = userEvent.setup()
     renderApp('/enviar-paquete')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await user.click(screen.getByRole('button', { name: 'Pedir cotización' }))
 
     expect(await screen.findByText('Elegí el tamaño')).toBeInTheDocument()
@@ -125,6 +162,7 @@ describe('parcel request', () => {
 
   it('shows the backend error, for example on a blocked day', async () => {
     server.use(
+      parcelCalendar,
       http.get(`${PUBLIC}/parcel-slots`, () => HttpResponse.json([slot])),
       http.post(`${PUBLIC}/parcels`, () => problem(422, 'Ese día no se reciben paquetes.')),
       csrfHandler,
@@ -132,7 +170,7 @@ describe('parcel request', () => {
     const user = userEvent.setup()
     renderApp('/enviar-paquete')
 
-    await user.click(await screen.findByRole('button', { name: /03:00 · Rojas a Capital/ }))
+    await openDay(user, 'lunes 14 de diciembre')
     await fillParcelForm(user)
     await user.click(screen.getByRole('button', { name: 'Pedir cotización' }))
 

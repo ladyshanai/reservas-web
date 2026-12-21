@@ -6,6 +6,7 @@ import type {
   AdminParcelStatus,
   AdminTripStatus,
   Agenda,
+  DoorToDoorBooking,
   SlotCancellation,
 } from '../types'
 
@@ -15,7 +16,18 @@ function statusQuery(status: BookingStatus | null): string {
   return status ? `?${new URLSearchParams({ status })}` : ''
 }
 
-// ---------------------------------------------------------------- agenda and departures
+// ---------------------------------------------------------------- door to door and departures
+
+/** Door-to-door bookings of one day; without status, all of them. */
+export function getDoorToDoorBookings(
+  date: string,
+  status: BookingStatus | null,
+  signal?: AbortSignal,
+): Promise<DoorToDoorBooking[]> {
+  const query = new URLSearchParams({ date })
+  if (status) query.set('status', status)
+  return apiRequest<DoorToDoorBooking[]>(`${BASE}/door-to-door-bookings?${query}`, { signal })
+}
 
 export function getAgenda(date: string, signal?: AbortSignal): Promise<Agenda> {
   return apiRequest<Agenda>(`${BASE}/agenda?${new URLSearchParams({ date })}`, { signal })

@@ -21,7 +21,7 @@ function groupByDate(slots: readonly Slot[]): Map<string, Slot[]> {
   return groups
 }
 
-/** Departures grouped by day; each one shows its time and route. */
+/** Departures of the chosen day, grouped by day; each one shows its time and route. */
 export function SlotPicker({ slots, selectedSlotId, onSelect, renderDetails }: SlotPickerProps) {
   if (slots.length === 0) {
     return <p className="text-slate-600">No hay salidas disponibles en los próximos días.</p>
@@ -31,7 +31,8 @@ export function SlotPicker({ slots, selectedSlotId, onSelect, renderDetails }: S
     <div className="flex flex-col gap-4">
       {[...groupByDate(slots)].map(([date, daySlots]) => (
         <section key={date} aria-label={formatLongDate(date)}>
-          <h3 className="mb-2 font-semibold first-letter:uppercase">{formatLongDate(date)}</h3>
+          {/* The day is already the title of the modal: only screen readers need it here. */}
+          <h3 className="sr-only">{formatLongDate(date)}</h3>
           <ul className="flex flex-col gap-2">
             {daySlots.map((slot) => {
               const isSelected = slot.id === selectedSlotId

@@ -7,7 +7,7 @@ import {
   admin,
   anonymous,
   csrfHandler,
-  emptyAgenda,
+  noDoorToDoorBookings,
   loggedInAs,
   problem,
 } from '../../test/handlers'
@@ -30,7 +30,7 @@ describe('authentication', () => {
     server.use(
       anonymous,
       csrfHandler,
-      emptyAgenda,
+      noDoorToDoorBookings,
       http.post(`${API}/sessions`, async ({ request }) => {
         loginBody = await request.json()
         csrfHeader = request.headers.get('X-XSRF-TOKEN')
@@ -88,7 +88,7 @@ describe('authentication', () => {
       anonymous,
       csrfHandler,
       http.post(`${API}/sessions`, () => HttpResponse.json(admin, { status: 201 })),
-      emptyAgenda,
+      noDoorToDoorBookings,
     )
     const user = userEvent.setup()
     const { router } = renderApp('/admin/ingresar')
@@ -106,7 +106,7 @@ describe('authentication', () => {
   })
 
   it('sends an admin who opens the login page straight to the panel', async () => {
-    server.use(loggedInAs(admin), emptyAgenda)
+    server.use(loggedInAs(admin), noDoorToDoorBookings)
 
     const { router } = renderApp('/admin/ingresar')
 
@@ -136,7 +136,7 @@ describe('authentication', () => {
   })
 
   it('closes the user menu with Escape or a click outside', async () => {
-    server.use(loggedInAs(admin), emptyAgenda)
+    server.use(loggedInAs(admin), noDoorToDoorBookings)
     const user = userEvent.setup()
     renderApp('/admin')
 
@@ -146,7 +146,7 @@ describe('authentication', () => {
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
 
     await user.click(userButton)
-    await user.click(screen.getByRole('heading', { name: /agenda/i }))
+    await user.click(screen.getByRole('heading', { name: 'Puerta a puerta', level: 1 }))
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
   })
 
@@ -156,7 +156,7 @@ describe('authentication', () => {
       http.get(`${API}/users/me`, () =>
         loggedOut ? problem(401, 'Iniciá sesión para continuar.') : HttpResponse.json(admin),
       ),
-      emptyAgenda,
+      noDoorToDoorBookings,
       csrfHandler,
       http.delete(`${API}/sessions/current`, () => {
         loggedOut = true

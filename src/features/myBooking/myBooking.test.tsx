@@ -5,8 +5,11 @@ import { describe, expect, it } from 'vitest'
 import { anonymous, csrfHandler, problem } from '../../test/handlers'
 import {
   bookingSummary,
+  calendarDays,
   CODE,
   created,
+  freezeToday,
+  openDay,
   parcelFixture,
   PHONE,
   PUBLIC,
@@ -142,6 +145,9 @@ describe('looking up a booking', () => {
       http.get(`${PUBLIC}/exclusive-trips/available-days`, () =>
         HttpResponse.json([{ date: '2026-12-15', maxPassengers: 4 }]),
       ),
+      http.get(`${PUBLIC}/exclusive-trips/calendar`, () =>
+        HttpResponse.json(calendarDays(['2026-12-15'])),
+      ),
       http.get(`${PUBLIC}/offerings`, () =>
         HttpResponse.json([
           { id: 3, code: 'EXCLUSIVE', name: 'Viaje exclusivo', pricingMode: 'FIXED' },
@@ -163,9 +169,10 @@ describe('looking up a booking', () => {
       ),
     )
     const user = userEvent.setup()
+    freezeToday()
     const { router } = renderApp('/viaje-exclusivo')
 
-    await user.click(await screen.findByRole('button', { name: /martes 15 de diciembre/i }))
+    await openDay(user, 'martes 15 de diciembre')
     await user.type(screen.getByLabelText('Horario deseado'), '08:30')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
     await user.type(screen.getByLabelText('Dirección de destino'), 'Ezeiza')
