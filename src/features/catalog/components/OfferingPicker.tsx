@@ -17,11 +17,10 @@ export function OfferingPicker({ offerings, selectedId, onSelect }: OfferingPick
           aria-pressed={offering.id === selectedId}
           onClick={() => onSelect(offering.id)}
           className={classNames(
-            'min-h-11 rounded-lg border px-3 py-2',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+            'focus-ring min-h-11 rounded-lg border px-4 py-2 text-sm font-medium transition-colors',
             offering.id === selectedId
-              ? 'border-brand bg-brand text-white'
-              : 'border-slate-300 bg-white',
+              ? 'border-brand bg-brand-soft text-brand ring-1 ring-brand'
+              : 'border-line-strong bg-surface text-ink hover:border-ink-muted',
           )}
         >
           {offering.name}

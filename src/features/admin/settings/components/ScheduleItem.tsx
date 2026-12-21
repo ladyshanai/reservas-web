@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Pencil, Power } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { applyFieldErrors } from '../../../../shared/forms/applyFieldErrors'
-import { formatLongDate, formatTime } from '../../../../shared/format/dates'
-import { Alert, Button, ConfirmButton } from '../../../../shared/ui'
+import { formatTime, formatWeekdayDate } from '../../../../shared/format/dates'
+import { Alert, Badge, Button, ConfirmButton, FormSection } from '../../../../shared/ui'
 import { AffectedBookingsList } from '../../components/AffectedBookingsList'
 import { conflictDetails } from '../conflictDetails'
 import { useSetScheduleActive, useUpdateSchedule } from '../hooks/useSettings'
@@ -23,8 +24,7 @@ function ChangeNotice({ change }: { readonly change: ScheduleChange }) {
     return <Alert tone="success">Horario guardado.</Alert>
   }
   return (
-    <Alert tone="info">
-      <p className="font-semibold">Horario guardado. Avisales a estos clientes:</p>
+    <Alert tone="warning" title="Horario guardado. Avisales a estos clientes:">
       <AffectedBookingsList bookings={change.affectedBookings} />
     </Alert>
   )
@@ -33,9 +33,11 @@ function ChangeNotice({ change }: { readonly change: ScheduleChange }) {
 function EditScheduleForm({
   schedule,
   onDone,
+  onCancel,
 }: {
   readonly schedule: Schedule
   readonly onDone: (change: ScheduleChange) => void
+  readonly onCancel: () => void
 }) {
   const update = useUpdateSchedule(schedule.id)
   const {
@@ -61,35 +63,41 @@ function EditScheduleForm({
   )
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={onSubmit} noValidate>
-      <p className="text-sm text-slate-600">
+    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+      <p className="text-sm text-ink-muted">
         Los cambios se aplican a todas las salidas futuras de este día.
       </p>
       {update.isError && <Alert tone="error">{update.error.message}</Alert>}
       {conflict && conflict.slots.length > 0 && (
-        <Alert tone="info">
-          <p className="font-semibold">Salidas con más lugares vendidos que el cupo nuevo:</p>
+        <Alert tone="warning" title="Salidas con más lugares vendidos que el cupo nuevo:">
           <ul>
             {conflict.slots.map((slot) => (
               <li key={slot.id} className="first-letter:uppercase">
-                {formatLongDate(slot.date)}, {formatTime(slot.departureTime)}: {slot.bookedSeats}{' '}
+                {formatWeekdayDate(slot.date)}, {formatTime(slot.departureTime)}: {slot.bookedSeats}{' '}
                 vendidos
               </li>
             ))}
           </ul>
         </Alert>
       )}
-      <ScheduleFields
-        fields={{
-          departureTime: register('departureTime'),
-          route: register('route'),
-          capacity: register('capacity'),
-        }}
-        errors={errors}
-      />
-      <Button type="submit" isLoading={update.isPending}>
-        Guardar cambios
-      </Button>
+      <FormSection columns={2}>
+        <ScheduleFields
+          fields={{
+            departureTime: register('departureTime'),
+            route: register('route'),
+            capacity: register('capacity'),
+          }}
+          errors={errors}
+        />
+      </FormSection>
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="secondary" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit" isLoading={update.isPending}>
+          Guardar cambios
+        </Button>
+      </div>
     </form>
   )
 }
@@ -101,57 +109,62 @@ export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
   const title = `${DAY_LABELS[schedule.dayOfWeek]}: ${describe(schedule)}`
 
   return (
-    <li aria-label={title} className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3">
-      <div className="flex items-start justify-between gap-2">
-        <p className="font-semibold">{title}</p>
-        {!schedule.active && (
-          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-sm">Inactivo</span>
+    <li aria-label={title} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <p className="font-semibold">{title}</p>
+          {!schedule.active && <Badge>Inactivo</Badge>}
+        </div>
+        {!isEditing && (
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Pencil}
+              onClick={() => {
+                setLastChange(null)
+                setIsEditing(true)
+              }}
+            >
+              Editar
+            </Button>
+            {schedule.active ? (
+              <ConfirmButton
+                label="Desactivar"
+                question="¿Desactivar este horario? Se borran sus salidas futuras sin reservas; las que tienen reservas siguen en pie."
+                confirmLabel="Sí, desactivar"
+                variant="danger-ghost"
+                icon={Power}
+                isLoading={setActive.isPending}
+                onConfirm={() => setActive.mutate(false, { onSuccess: setLastChange })}
+              />
+            ) : (
+              <Button
+                size="sm"
+                icon={Power}
+                isLoading={setActive.isPending}
+                onClick={() => setActive.mutate(true, { onSuccess: setLastChange })}
+              >
+                Activar
+              </Button>
+            )}
+          </div>
         )}
       </div>
 
       {lastChange && <ChangeNotice change={lastChange} />}
       {setActive.isError && <Alert tone="error">{setActive.error.message}</Alert>}
 
-      {isEditing ? (
-        <>
+      {isEditing && (
+        <div className="rounded-lg border border-line bg-canvas p-4">
           <EditScheduleForm
             schedule={schedule}
             onDone={(change) => {
               setLastChange(change)
               setIsEditing(false)
             }}
+            onCancel={() => setIsEditing(false)}
           />
-          <Button variant="secondary" onClick={() => setIsEditing(false)}>
-            Volver
-          </Button>
-        </>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setLastChange(null)
-              setIsEditing(true)
-            }}
-          >
-            Editar
-          </Button>
-          {schedule.active ? (
-            <ConfirmButton
-              label="Desactivar"
-              question="¿Desactivar este horario? Se borran sus salidas futuras sin reservas; las que tienen reservas siguen en pie."
-              confirmLabel="Sí, desactivar"
-              isLoading={setActive.isPending}
-              onConfirm={() => setActive.mutate(false, { onSuccess: setLastChange })}
-            />
-          ) : (
-            <Button
-              isLoading={setActive.isPending}
-              onClick={() => setActive.mutate(true, { onSuccess: setLastChange })}
-            >
-              Activar
-            </Button>
-          )}
         </div>
       )}
     </li>

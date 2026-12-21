@@ -1,5 +1,6 @@
 import { formatLongDate } from '../../../shared/format/dates'
-import { Alert, Modal } from '../../../shared/ui'
+import { CalendarX2 } from 'lucide-react'
+import { Alert, EmptyState, Modal, Spinner } from '../../../shared/ui'
 import { useAgenda } from '../hooks/useAdmin'
 import { SlotActionsCard } from './SlotActionsCard'
 
@@ -14,15 +15,22 @@ export function DayDeparturesDialog({ date, isOpen, onClose }: DayDeparturesDial
   const agenda = useAgenda(date, isOpen)
 
   return (
-    <Modal isOpen={isOpen} title={`Salidas del ${formatLongDate(date)}`} onClose={onClose}>
-      {agenda.isPending && <p className="text-slate-600">Cargando salidas…</p>}
-      {agenda.isError && <Alert tone="error">{agenda.error.message}</Alert>}
-      {agenda.data?.slots.length === 0 && (
-        <p className="text-slate-600">No hay salidas este día.</p>
-      )}
-      {agenda.data?.slots.map((item) => (
-        <SlotActionsCard key={item.slot.id} item={item} />
-      ))}
+    <Modal
+      isOpen={isOpen}
+      title={`Salidas del ${formatLongDate(date)}`}
+      description="Podés dejar de recibir paquetes en una salida o cancelarla."
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-3">
+        {agenda.isPending && <Spinner label="Cargando salidas…" />}
+        {agenda.isError && <Alert tone="error">{agenda.error.message}</Alert>}
+        {agenda.data?.slots.length === 0 && (
+          <EmptyState icon={CalendarX2} title="No hay salidas este día." />
+        )}
+        {agenda.data?.slots.map((item) => (
+          <SlotActionsCard key={item.slot.id} item={item} />
+        ))}
+      </div>
     </Modal>
   )
 }

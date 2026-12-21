@@ -1,12 +1,24 @@
 import { useCallback, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { BookingCalendar } from '../../../shared/booking/BookingCalendar'
 import type { DateRange } from '../../../shared/booking/calendar'
 import { confirmationState } from '../../../shared/booking/confirmation'
-import { formatDayTitle, formatTime } from '../../../shared/format/dates'
+import { formatDayTitle } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { BOOKING_CONFIRMED_PATH } from '../../../shared/routing/paths'
-import { Alert, Card, Modal } from '../../../shared/ui'
+import { PAID_BOOKING_STEPS, formStep } from '../../../shared/booking/bookingSteps'
+import {
+  Alert,
+  BackLink,
+  Card,
+  CardHeader,
+  Modal,
+  PageContainer,
+  PageHeader,
+  Spinner,
+  Stepper,
+} from '../../../shared/ui'
+import { SlotSummary } from '../../catalog/components/SlotSummary'
 import { DoorToDoorBookingForm } from '../components/DoorToDoorBookingForm'
 import {
   catalogKeys,
@@ -49,13 +61,15 @@ export function NewBookingPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link to="/" className="text-brand underline">
-        Volver
-      </Link>
-      <h1 className="text-xl font-bold">Reservar viaje</h1>
+    <PageContainer>
+      <PageHeader
+        before={<BackLink to="/">Volver a servicios</BackLink>}
+        title="Reservar viaje"
+        description="Elegí el día, la salida y completá tus datos. Te guardamos el lugar mientras pagás."
+      />
+      <Stepper steps={PAID_BOOKING_STEPS} current={formStep(selectedDate)} />
 
-      {offerings.isPending && <p className="text-slate-600">Cargando servicios…</p>}
+      {offerings.isPending && <Spinner label="Cargando servicios…" />}
       {offerings.isError && <Alert tone="error">{offerings.error.message}</Alert>}
       {offerings.data?.length === 0 && (
         <Alert tone="info">No hay servicios disponibles para reservar.</Alert>
@@ -63,7 +77,7 @@ export function NewBookingPage() {
 
       {offerings.data && offerings.data.length > 1 && (
         <Card>
-          <h2 className="mb-2 font-semibold">Servicio</h2>
+          <CardHeader title="Servicio" />
           <OfferingPicker
             offerings={offerings.data}
             selectedId={offeringId}
@@ -73,8 +87,11 @@ export function NewBookingPage() {
       )}
 
       {offeringId !== null && (
-        <Card>
-          <h2 className="mb-2 font-semibold">¿Qué día viajás?</h2>
+        <Card padding="lg">
+          <CardHeader
+            title="¿Qué día viajás?"
+            description="Tocá un día disponible para ver las salidas."
+          />
           <BookingCalendar
             key={offeringId}
             queryKey={catalogKeys.calendar(offeringId)}
@@ -86,11 +103,16 @@ export function NewBookingPage() {
       )}
 
       {offeringId !== null && selectedDate && (
-        <Modal isOpen title={formatDayTitle(selectedDate)} onClose={() => setSelectedDate(null)}>
+        <Modal
+          isOpen
+          title={formatDayTitle(selectedDate)}
+          description="Elegí la salida y completá tus datos."
+          onClose={() => setSelectedDate(null)}
+        >
           <DayBooking offeringId={offeringId} date={selectedDate} />
         </Modal>
       )}
-    </div>
+    </PageContainer>
   )
 }
 
@@ -112,7 +134,7 @@ function DayBooking({ offeringId, date }: DayBookingProps) {
   const currentSlot = slots.data?.find((slot) => slot.id === slotId) ?? null
 
   if (slots.isPending || rates.isPending) {
-    return <p className="text-slate-600">Cargando salidas…</p>
+    return <Spinner label="Cargando salidas…" />
   }
   if (slots.isError) return <Alert tone="error">{slots.error.message}</Alert>
   if (rates.isError) return <Alert tone="error">{rates.error.message}</Alert>
@@ -131,12 +153,7 @@ function DayBooking({ offeringId, date }: DayBookingProps) {
         />
       )}
       {slots.data.length === 1 && (
-        <p className="flex flex-col text-slate-700">
-          <span className="font-semibold">
-            {formatTime(slots.data[0].departureTime)} · {slots.data[0].route}
-          </span>
-          <span className="text-sm">{describeSlot(slots.data[0], rates.data)}</span>
-        </p>
+        <SlotSummary slot={slots.data[0]} details={describeSlot(slots.data[0], rates.data)} />
       )}
       {currentSlot && (
         <DoorToDoorBookingForm

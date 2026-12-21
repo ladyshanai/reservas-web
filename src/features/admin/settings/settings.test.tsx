@@ -72,16 +72,22 @@ describe('blocked days', () => {
     const user = userEvent.setup()
     const { router } = renderApp('/admin/configuracion')
 
-    expect(await screen.findByText('No hay días bloqueados.')).toBeInTheDocument()
+    expect(await screen.findByText('No hay días bloqueados')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/configuracion/bloqueos')
 
     await user.type(screen.getByLabelText('Desde'), '2099-01-05')
     await user.type(screen.getByLabelText('Hasta'), '2099-01-05')
     await user.type(screen.getByLabelText('Motivo'), 'Feriado')
     await user.selectOptions(screen.getByLabelText('¿Qué se bloquea?'), 'Solo Puerta a puerta')
-    await user.click(screen.getByRole('button', { name: 'Bloquear' }))
+    await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
 
-    expect(await screen.findByText(/Puerta a puerta · Feriado/)).toBeInTheDocument()
+    const blocked = (await screen.findByText('Feriado')).closest('li')!
+    expect(within(blocked).getByText('Puerta a puerta')).toBeInTheDocument()
+    // Dates are shown as DD/MM/YYYY (the API keeps YYYY-MM-DD), in the list and in the toast.
+    const toasts = screen.getByRole('region', { name: 'Notificaciones' })
+    expect(within(toasts).getByText('Días bloqueados')).toBeInTheDocument()
+    expect(within(toasts).getByText('lunes 05/01/2099')).toBeInTheDocument()
+    expect(screen.getAllByText('lunes 05/01/2099')).toHaveLength(2)
     expect(sentBody).toEqual({
       startDate: '2099-01-05',
       endDate: '2099-01-05',
@@ -101,7 +107,7 @@ describe('blocked days', () => {
     await user.type(await screen.findByLabelText('Desde'), '2000-01-01')
     await user.type(screen.getByLabelText('Hasta'), '1999-01-01')
     await user.type(screen.getByLabelText('Motivo'), 'x')
-    await user.click(screen.getByRole('button', { name: 'Bloquear' }))
+    await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
 
     expect(await screen.findAllByText('No se pueden usar fechas pasadas')).toHaveLength(2)
   })
@@ -128,7 +134,7 @@ describe('blocked days', () => {
     await user.type(await screen.findByLabelText('Desde'), '2099-01-05')
     await user.type(screen.getByLabelText('Hasta'), '2099-01-05')
     await user.type(screen.getByLabelText('Motivo'), 'Feriado')
-    await user.click(screen.getByRole('button', { name: 'Bloquear' }))
+    await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Hay reservas activas')
     expect(screen.getByRole('link', { name: '2474 111222' })).toBeInTheDocument()

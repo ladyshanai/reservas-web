@@ -1,11 +1,9 @@
+import { ChevronDown, LogOut } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useLogout } from '../hooks/useAuthMutations'
 import { LOGIN_PATH } from '../paths'
-
-const FOCUS_RING =
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 
 /** Header button with the logged-in user's name; it opens a menu with "Salir". */
 export function UserMenu() {
@@ -52,33 +50,42 @@ export function UserMenu() {
     <div ref={containerRef} className="relative shrink-0">
       <button
         type="button"
-        aria-label={`Usuario: ${user.name}`}
         aria-haspopup="true"
         aria-expanded={isOpen}
         aria-controls={menuId}
         onClick={() => setIsOpen((open) => !open)}
-        className={`flex min-h-11 items-center gap-2 rounded-full border border-white/70 py-1 pr-3 pl-1 text-sm font-semibold hover:bg-white/10 ${FOCUS_RING}`}
+        className="focus-ring flex min-h-11 items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
       >
         <span
           aria-hidden="true"
-          className="flex size-8 items-center justify-center rounded-full bg-white font-bold text-brand"
+          className="flex size-9 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand"
         >
           {user.name.charAt(0).toUpperCase()}
         </span>
-        <span className="max-w-32 truncate">{user.name}</span>
+        {/* Name read as "Usuario: Carlos"; the name is only shown from sm up. */}
+        <span className="sr-only">Usuario:</span>{' '}
+        <span className="sr-only max-w-32 truncate sm:not-sr-only">{user.name}</span>
+        <ChevronDown
+          aria-hidden
+          className={`size-4 text-ink-muted transition-transform ${isOpen ? 'rotate-180' : ''}`}
+        />
       </button>
       {isOpen && (
         <div
           id={menuId}
-          className="absolute right-0 z-10 mt-2 w-48 rounded-lg bg-white p-2 text-slate-900 shadow-lg"
+          className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 text-ink shadow-lg"
         >
-          <p className="truncate px-2 py-1 text-sm text-slate-600">{user.name}</p>
+          <div className="border-b border-line px-3 py-2">
+            <p className="truncate text-sm font-semibold">{user.name}</p>
+            <p className="text-xs text-ink-muted">Administrador</p>
+          </div>
           <button
             type="button"
             onClick={handleLogout}
             disabled={logout.isPending}
-            className="min-h-11 w-full rounded-md px-2 text-left font-semibold hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60"
+            className="focus-ring mt-1 flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-medium text-danger-ink transition-colors hover:bg-danger-soft disabled:opacity-60"
           >
+            <LogOut aria-hidden className="size-4" />
             {logout.isPending ? 'Saliendo…' : 'Salir'}
           </button>
         </div>

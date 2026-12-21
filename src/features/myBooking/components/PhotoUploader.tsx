@@ -1,6 +1,7 @@
+import { ImagePlus } from 'lucide-react'
 import { useId, useState, type ChangeEvent } from 'react'
 import type { BookingAccess } from '../../../shared/booking/types'
-import { Alert } from '../../../shared/ui'
+import { Alert, buttonClasses } from '../../../shared/ui'
 import { MAX_PHOTOS_PER_PARCEL, photoError } from '../../parcels'
 import { useUploadParcelPhotos } from '../hooks/useMyBooking'
 
@@ -40,8 +41,9 @@ export function PhotoUploader({ access, currentCount }: PhotoUploaderProps) {
     <div className="flex flex-col gap-2">
       <label
         htmlFor={inputId}
-        className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-brand bg-white px-4 py-2 font-semibold text-brand focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand"
+        className={`${buttonClasses({ variant: 'secondary' })} cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand`}
       >
+        <ImagePlus aria-hidden className="size-4" />
         {upload.isPending ? 'Subiendo fotos…' : 'Agregar fotos'}
         <input
           id={inputId}
@@ -53,7 +55,7 @@ export function PhotoUploader({ access, currentCount }: PhotoUploaderProps) {
           onChange={handleChange}
         />
       </label>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-muted">
         JPG o PNG, hasta 5 MB cada una. Podés agregar {remaining} más.
       </p>
       {validationError && <Alert tone="error">{validationError}</Alert>}

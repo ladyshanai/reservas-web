@@ -1,12 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Save } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { applyFieldErrors } from '../../../../shared/forms/applyFieldErrors'
 import { parseAmount } from '../../../../shared/forms/fieldRules'
-import { formatLongDate } from '../../../../shared/format/dates'
+import { formatShortDate } from '../../../../shared/format/dates'
 import { formatMoney } from '../../../../shared/format/money'
 import { useToday } from '../../../../shared/hooks/useToday'
-import { Alert, Button, Card, SelectField, TextField } from '../../../../shared/ui'
+import {
+  Alert,
+  Button,
+  Card,
+  CardHeader,
+  FormSection,
+  SelectField,
+  Spinner,
+  TextField,
+} from '../../../../shared/ui'
 import { classNames } from '../../../../shared/ui/classNames'
 import { useOfferings, type Offering } from '../../../catalog'
 import { useCreateRate, useRateHistory } from '../hooks/useSettings'
@@ -37,11 +47,10 @@ function ServicePicker({
           aria-pressed={offering.id === value}
           onClick={() => onChange(offering.id)}
           className={classNames(
-            'min-h-11 rounded-lg px-3 font-semibold',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+            'focus-ring min-h-11 rounded-lg border px-4 text-sm font-medium transition-colors',
             offering.id === value
-              ? 'bg-brand text-white'
-              : 'border border-brand bg-white text-brand',
+              ? 'border-brand bg-brand-soft text-brand ring-1 ring-brand'
+              : 'border-line-strong bg-surface text-ink hover:border-ink-muted',
           )}
         >
           {offering.name}
@@ -62,21 +71,34 @@ function RateHistory({
 }) {
   const currentId = currentRateId(rates, today)
   return (
-    <section aria-label={option.label ?? undefined} className="flex flex-col gap-1">
-      {option.label && <h3 className="font-semibold">{option.label}</h3>}
-      {rates.length === 0 && <p className="text-slate-600">Sin precio cargado.</p>}
-      <ul className="flex flex-col gap-1">
-        {rates.map((rate) => (
-          <li key={rate.id} className="flex flex-wrap justify-between gap-2">
-            <span>Desde el {formatLongDate(rate.validFrom)}</span>
-            <span className="font-semibold">
-              {formatMoney(rate.amount, rate.currency)}
-              {rate.id === currentId && ' (vigente)'}
-              {rate.validFrom > today && ' (próximo)'}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <section aria-label={option.label ?? undefined} className="flex flex-col gap-2">
+      {option.label && <h3 className="text-sm font-semibold text-ink">{option.label}</h3>}
+      {rates.length === 0 && <p className="text-sm text-ink-muted">Sin precio cargado.</p>}
+      {rates.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
+          {rates.map((rate) => (
+            <li
+              key={rate.id}
+              className={classNames(
+                'flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm',
+                rate.id === currentId && 'bg-success-soft',
+              )}
+            >
+              <span className="text-ink-muted">Desde el {formatShortDate(rate.validFrom)}</span>
+              <span
+                className={classNames(
+                  'font-semibold',
+                  rate.id === currentId ? 'text-success-ink' : 'text-ink',
+                )}
+              >
+                {formatMoney(rate.amount, rate.currency)}
+                {rate.id === currentId && ' (vigente)'}
+                {rate.validFrom > today && ' (próximo)'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -106,12 +128,11 @@ function NewRateForm({ offering }: { readonly offering: Offering }) {
   )
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={onSubmit} noValidate>
-      <h2 className="text-lg font-bold">Cargar precio nuevo</h2>
-      <p className="text-sm text-slate-600">
-        Los precios no se editan: para corregir uno, cargá otro. Las reservas ya hechas mantienen su
-        precio.
-      </p>
+    <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+      <CardHeader
+        title="Cargar precio nuevo"
+        description="Los precios no se editan: para corregir uno, cargá otro. Las reservas ya hechas mantienen su precio."
+      />
       {create.isError && <Alert tone="error">{create.error.message}</Alert>}
       {create.isSuccess && <Alert tone="success">Precio cargado.</Alert>}
       {options.length > 1 && (
@@ -125,22 +146,26 @@ function NewRateForm({ offering }: { readonly offering: Offering }) {
           {...register('variant')}
         />
       )}
-      <TextField
-        label={amountLabelFor(offering)}
-        inputMode="decimal"
-        error={errors.amount?.message}
-        {...register('amount')}
-      />
-      <TextField
-        label="Vale desde"
-        type="date"
-        min={today}
-        error={errors.validFrom?.message}
-        {...register('validFrom')}
-      />
-      <Button type="submit" isLoading={create.isPending}>
-        Guardar precio
-      </Button>
+      <FormSection columns={2}>
+        <TextField
+          label={amountLabelFor(offering)}
+          inputMode="decimal"
+          error={errors.amount?.message}
+          {...register('amount')}
+        />
+        <TextField
+          label="Vale desde"
+          type="date"
+          min={today}
+          error={errors.validFrom?.message}
+          {...register('validFrom')}
+        />
+      </FormSection>
+      <div className="flex justify-end border-t border-line pt-4">
+        <Button type="submit" icon={Save} isLoading={create.isPending}>
+          Guardar precio
+        </Button>
+      </div>
     </form>
   )
 }
@@ -155,24 +180,24 @@ export function RatesTab() {
   const rates = useRateHistory(offering?.id ?? null)
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {offerings.isError && <Alert tone="error">{offerings.error.message}</Alert>}
       {offerings.data && offering && (
         <ServicePicker offerings={offerings.data} value={offering.id} onChange={setChosenId} />
       )}
       {offering && (
-        <>
-          <Card>
-            <div className="flex flex-col gap-3">
-              <div>
-                <h2 className="text-lg font-bold">{amountLabelFor(offering)}</h2>
-                <p className="text-sm text-slate-600">
-                  {offering.pricingMode === 'FIXED'
-                    ? 'Se cobra al reservar. Sin precio vigente no se puede reservar.'
-                    : 'Es una referencia para el cliente: cada pedido lo seguís cotizando vos.'}
-                </p>
-              </div>
-              {rates.isPending && <p className="text-slate-600">Cargando precios…</p>}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <Card padding="lg">
+            <CardHeader
+              title={amountLabelFor(offering)}
+              description={
+                offering.pricingMode === 'FIXED'
+                  ? 'Se cobra al reservar. Sin precio vigente no se puede reservar.'
+                  : 'Es una referencia para el cliente: cada pedido lo seguís cotizando vos.'
+              }
+            />
+            <div className="flex flex-col gap-4">
+              {rates.isPending && <Spinner label="Cargando precios…" />}
               {rates.isError && <Alert tone="error">{rates.error.message}</Alert>}
               {rates.data &&
                 rateOptionsFor(offering).map((option) => (
@@ -185,10 +210,10 @@ export function RatesTab() {
                 ))}
             </div>
           </Card>
-          <Card>
+          <Card padding="lg">
             <NewRateForm key={offering.id} offering={offering} />
           </Card>
-        </>
+        </div>
       )}
     </div>
   )

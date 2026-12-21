@@ -81,3 +81,21 @@ export function formatDayTitle(isoDate: string): string {
   const text = formatLongDate(isoDate)
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+
+const SHORT_DATE = new Intl.DateTimeFormat('es-AR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+/** "14/12/2026" (DD/MM/YYYY), for lists and summaries. The API keeps "YYYY-MM-DD". */
+export function formatShortDate(isoDate: string): string {
+  return SHORT_DATE.format(parseIsoDate(isoDate))
+}
+
+const WEEKDAY = new Intl.DateTimeFormat('es-AR', { weekday: 'long' })
+
+/** "lunes 14/12/2026" */
+export function formatWeekdayDate(isoDate: string): string {
+  return `${WEEKDAY.format(parseIsoDate(isoDate))} ${formatShortDate(isoDate)}`
+}

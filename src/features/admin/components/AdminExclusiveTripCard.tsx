@@ -1,10 +1,12 @@
+import { CalendarDays, MapPin, Tag, Users } from 'lucide-react'
 import { StatusBadge } from '../../../shared/booking/StatusBadge'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
+import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Button, Card, ConfirmButton } from '../../../shared/ui'
+import { Alert, Button, ConfirmButton, DetailList } from '../../../shared/ui'
 import { TRIP_DIRECTION_LABELS } from '../../exclusiveTrips'
 import { useChangeExclusiveTripStatus } from '../hooks/useAdmin'
 import type { AdminExclusiveTrip } from '../types'
+import { AdminCardLayout } from './AdminCardLayout'
 import { BookingCode } from './BookingCode'
 import { CustomerContact } from './CustomerContact'
 
@@ -13,63 +15,83 @@ export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusive
   const changeStatus = useChangeExclusiveTripStatus(trip.id)
   // Trips are booked at a fixed price; only requests made before that can still be waiting.
   const isOldRequest = trip.status === 'REQUESTED' || trip.status === 'QUOTED'
-  const title = `Viaje exclusivo de ${customer.name}`
+  const isConfirmed = trip.status === 'CONFIRMED'
 
   return (
-    <Card>
-      <article aria-label={title} className="flex flex-col gap-2">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-semibold">Exclusivo: {TRIP_DIRECTION_LABELS[trip.direction]}</h3>
-          <StatusBadge status={trip.status} />
-        </div>
-        <p className="first-letter:uppercase">
-          {formatLongDate(trip.date)}, pidió {formatTime(trip.requestedTime)}
-          {trip.agreedTime !== null && ` · acordado ${formatTime(trip.agreedTime)}`}
-        </p>
-        <CustomerContact customer={customer} />
-        <BookingCode code={trip.bookingCode} />
-        <p className="text-slate-600">
-          {trip.originAddress} → {trip.destinationAddress}
-        </p>
-        <p className="text-slate-600">
-          {trip.passengers === 1 ? '1 pasajero' : `${trip.passengers} pasajeros`}
-          {trip.flightCode && ` · Vuelo ${trip.flightCode}`}
-        </p>
-        {trip.quotedPrice !== null && (
-          <p className="font-semibold">Precio: {formatMoney(trip.quotedPrice)}</p>
-        )}
-
-        {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
-        {isOldRequest && (
+    <AdminCardLayout
+      label={`Viaje exclusivo de ${customer.name}`}
+      title={`Exclusivo: ${TRIP_DIRECTION_LABELS[trip.direction]}`}
+      headingLevel="h2"
+      status={<StatusBadge status={trip.status} />}
+      actions={
+        (isOldRequest || isConfirmed) && (
           <>
-            <p className="text-slate-600">Pedido anterior a los precios fijos.</p>
-            <ConfirmButton
-              label="Rechazar pedido"
-              question="¿Seguro que querés rechazar este pedido?"
-              confirmLabel="Sí, rechazar"
-              isLoading={changeStatus.isPending}
-              onConfirm={() => changeStatus.mutate('REJECTED')}
-            />
+            {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
+            {isOldRequest && (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-ink-muted">Pedido anterior a los precios fijos.</p>
+                <ConfirmButton
+                  label="Rechazar pedido"
+                  question="¿Seguro que querés rechazar este pedido?"
+                  confirmLabel="Sí, rechazar"
+                  variant="danger-ghost"
+                  isLoading={changeStatus.isPending}
+                  onConfirm={() => changeStatus.mutate('REJECTED')}
+                />
+              </div>
+            )}
+            {isConfirmed && (
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <ConfirmButton
+                  label="Cancelar viaje"
+                  question="¿Seguro que querés cancelar este viaje? Avisale al cliente."
+                  confirmLabel="Sí, cancelar"
+                  variant="danger-ghost"
+                  isLoading={changeStatus.isPending}
+                  onConfirm={() => changeStatus.mutate('CANCELLED')}
+                />
+                <Button
+                  isLoading={changeStatus.isPending}
+                  onClick={() => changeStatus.mutate('COMPLETED')}
+                >
+                  Marcar completado
+                </Button>
+              </div>
+            )}
           </>
-        )}
-        {trip.status === 'CONFIRMED' && (
-          <>
-            <Button
-              isLoading={changeStatus.isPending}
-              onClick={() => changeStatus.mutate('COMPLETED')}
-            >
-              Marcar completado
-            </Button>
-            <ConfirmButton
-              label="Cancelar viaje"
-              question="¿Seguro que querés cancelar este viaje? Avisale al cliente."
-              confirmLabel="Sí, cancelar"
-              isLoading={changeStatus.isPending}
-              onConfirm={() => changeStatus.mutate('CANCELLED')}
-            />
-          </>
-        )}
-      </article>
-    </Card>
+        )
+      }
+    >
+      <CustomerContact customer={customer} />
+      <BookingCode code={trip.bookingCode} />
+      <DetailList
+        items={[
+          {
+            icon: CalendarDays,
+            label: 'Fecha y hora',
+            value: `${formatWeekdayDate(trip.date)}, pidió ${formatTime(trip.requestedTime)}${
+              trip.agreedTime !== null ? ` · acordado ${formatTime(trip.agreedTime)}` : ''
+            }`,
+          },
+          {
+            icon: MapPin,
+            label: 'Recorrido',
+            value: `${trip.originAddress} → ${trip.destinationAddress}`,
+          },
+          {
+            icon: Users,
+            label: 'Pasajeros',
+            value: `${trip.passengers === 1 ? '1 pasajero' : `${trip.passengers} pasajeros`}${
+              trip.flightCode ? ` · Vuelo ${trip.flightCode}` : ''
+            }`,
+          },
+          trip.quotedPrice !== null && {
+            icon: Tag,
+            label: 'Precio',
+            value: <span className="font-semibold">Precio: {formatMoney(trip.quotedPrice)}</span>,
+          },
+        ]}
+      />
+    </AdminCardLayout>
   )
 }

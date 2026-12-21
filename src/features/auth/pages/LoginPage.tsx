@@ -30,9 +30,11 @@ export function LoginPage() {
   })
 
   return (
-    <Card>
-      <h1 className="text-xl font-bold">Ingresar</h1>
-      <p className="mb-4 text-slate-600">Acceso para la empresa.</p>
+    <Card className="p-6 shadow-md sm:p-8">
+      <h1 className="text-2xl font-semibold tracking-tight">Ingresar</h1>
+      <p className="mt-1 mb-6 text-sm text-ink-muted">
+        Acceso al panel de la empresa. Los clientes no necesitan cuenta para reservar.
+      </p>
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
         {login.isError && <Alert tone="error">{login.error.message}</Alert>}
         <TextField

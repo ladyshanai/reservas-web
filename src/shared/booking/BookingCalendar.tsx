@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useToday } from '../hooks/useToday'
 import { startOfMonth } from '../format/dates'
-import { Alert, MonthCalendar } from '../ui'
+import { Alert, MonthCalendar, Spinner } from '../ui'
 import {
   bookingMonths,
   dayStatusFrom,
@@ -38,7 +38,7 @@ export function BookingCalendar({
   const dayStatus = useMemo(() => dayStatusFrom(days.data, today), [days.data, today])
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <MonthCalendar
         value={selectedDate}
         onChange={onSelect}
@@ -48,12 +48,10 @@ export function BookingCalendar({
         maxMonth={months.last}
         onMonthChange={setMonth}
       />
-      {days.isPending && <p className="text-slate-600">Cargando días…</p>}
+      {days.isPending && <Spinner label="Cargando días…" />}
       {days.isError && <Alert tone="error">{days.error.message}</Alert>}
       {days.data?.length === 0 && (
-        <p className="text-slate-600">
-          No hay días con servicio en este mes. Probá con el siguiente.
-        </p>
+        <Alert tone="info">No hay días con servicio en este mes. Probá con el siguiente.</Alert>
       )}
     </div>
   )

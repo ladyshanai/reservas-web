@@ -1,20 +1,66 @@
 @import 'tailwindcss';
-
-/*
- * Fallback brand colors (CS viajes y comisiones). At runtime useBrandTheme replaces
- * --color-brand and --color-brand-accent with the company's own; the dark shade follows.
- * The accent (yellow) has low contrast on white: use it only as a background with dark text.
- */
-@theme {
-  --color-brand: #0548b0;
-  --color-brand-dark: color-mix(in oklab, var(--color-brand) 80%, black);
-  --color-brand-accent: #fde718;
-  --color-brand-ink: #10213f;
-}
+@import './theme.css';
 
 @layer base {
   html {
-    color: var(--color-brand-ink);
-    background-color: var(--color-slate-50);
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Borders take the line color unless a component says otherwise. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    border-color: var(--color-line);
+  }
+
+  /* Whoever asks the system for less motion gets no animations nor transitions. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Entrance of dialogs and toasts (prefers-reduced-motion turns them off, see above). */
+@layer components {
+  .modal-panel[open] {
+    animation: dialog-in 200ms var(--ease-standard);
+  }
+  .modal-panel[open]::backdrop {
+    animation: fade-in 200ms var(--ease-standard);
+  }
+  .toast-enter {
+    animation: toast-in 200ms var(--ease-standard);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }

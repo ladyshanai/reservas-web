@@ -9,6 +9,7 @@ export interface ConfirmButtonProps {
   readonly onConfirm: () => void
   readonly isLoading?: boolean
   readonly variant?: ButtonProps['variant']
+  readonly icon?: ButtonProps['icon']
 }
 
 /** Two-step action in place (no browser dialogs): first click asks, second click confirms. */
@@ -19,22 +20,24 @@ export function ConfirmButton({
   onConfirm,
   isLoading = false,
   variant = 'secondary',
+  icon,
 }: ConfirmButtonProps) {
   const [isAsking, setIsAsking] = useState(false)
 
   if (!isAsking) {
     return (
-      <Button variant={variant} onClick={() => setIsAsking(true)}>
+      <Button variant={variant} icon={icon} onClick={() => setIsAsking(true)}>
         {label}
       </Button>
     )
   }
   return (
-    <div className="flex flex-col gap-2">
-      <p className="font-medium">{question}</p>
-      <div className="flex gap-2">
+    <div className="flex flex-col gap-3 rounded-lg border border-danger-line bg-danger-soft p-3">
+      <p className="text-sm font-medium text-danger-ink">{question}</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           variant="danger"
+          size="sm"
           isLoading={isLoading}
           onClick={() => {
             onConfirm()
@@ -43,7 +46,7 @@ export function ConfirmButton({
         >
           {confirmLabel}
         </Button>
-        <Button variant="secondary" onClick={() => setIsAsking(false)}>
+        <Button variant="secondary" size="sm" onClick={() => setIsAsking(false)}>
           No
         </Button>
       </div>

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Search } from 'lucide-react'
+import { useLocation } from 'react-router'
 import { readAccess } from '../../../shared/booking/confirmation'
 import type { BookingAccess } from '../../../shared/booking/types'
-import { Button, Card } from '../../../shared/ui'
+import { BackLink, Button, Card, CardHeader, PageContainer, PageHeader } from '../../../shared/ui'
 import { BookingDetails } from '../components/BookingDetails'
 import { LookupForm } from '../components/LookupForm'
 import { useMyBooking } from '../hooks/useMyBooking'
@@ -26,23 +27,27 @@ export function MyBookingPage() {
     // Actions use the code as the backend wrote it.
     const current = { code: found.data.booking.code, phone: access.phone }
     return (
-      <div className="flex flex-col gap-4">
-        <h1 className="text-xl font-bold">Mi reserva</h1>
+      <PageContainer>
+        <PageHeader title="Mi reserva" before={<BackLink to="/">Volver al inicio</BackLink>} />
         <BookingDetails found={found.data} access={current} />
-        <Button variant="secondary" onClick={() => setAccess(null)}>
-          Consultar otra reserva
-        </Button>
-      </div>
+        <div>
+          <Button variant="secondary" icon={Search} onClick={() => setAccess(null)}>
+            Consultar otra reserva
+          </Button>
+        </div>
+      </PageContainer>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link to="/" className="text-brand underline">
-        Volver
-      </Link>
-      <h1 className="text-xl font-bold">Mi reserva</h1>
-      <Card>
+    <PageContainer>
+      <PageHeader
+        before={<BackLink to="/">Volver al inicio</BackLink>}
+        title="Mi reserva"
+        description="Consultá, pagá o cancelá tu reserva con el código y el teléfono que dejaste."
+      />
+      <Card padding="lg">
+        <CardHeader title="Buscar mi reserva" />
         <LookupForm
           initial={access}
           onSubmit={lookUp}
@@ -50,6 +55,6 @@ export function MyBookingPage() {
           error={found.error}
         />
       </Card>
-    </div>
+    </PageContainer>
   )
 }

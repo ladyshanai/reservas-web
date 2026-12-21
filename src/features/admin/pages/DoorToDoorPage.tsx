@@ -1,9 +1,18 @@
+import { CalendarClock, Inbox } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { BookingStatus } from '../../../shared/booking/bookingStatus'
 import { formatLongDate } from '../../../shared/format/dates'
 import { useToday } from '../../../shared/hooks/useToday'
-import { Alert, Button, MonthCalendar } from '../../../shared/ui'
+import {
+  Alert,
+  Button,
+  Card,
+  EmptyState,
+  MonthCalendar,
+  PageHeader,
+  Spinner,
+} from '../../../shared/ui'
 import { DayDeparturesDialog } from '../components/DayDeparturesDialog'
 import { DoorToDoorBookingCard } from '../components/DoorToDoorBookingCard'
 import { StatusFilter } from '../components/StatusFilter'
@@ -45,37 +54,58 @@ export function DoorToDoorPage() {
     setSearchParams({ [DATE_PARAM]: nextDate, [STATUS_PARAM]: nextStatus ?? ALL_STATUSES })
 
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">Puerta a puerta</h1>
-
-      <MonthCalendar value={date} today={today} onChange={(day) => update(day, status)} />
-      <StatusFilter
-        statuses={STATUSES}
-        value={status}
-        onChange={(nextStatus) => update(date, nextStatus)}
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Puerta a puerta"
+        description="Elegí un día para ver quién viaja y dónde buscarlo."
       />
 
-      <section aria-labelledby="door-to-door-day" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="door-to-door-day" className="text-lg font-bold first-letter:uppercase">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+          <Card>
+            <MonthCalendar value={date} today={today} onChange={(day) => update(day, status)} />
+          </Card>
+        </div>
+
+        <section aria-labelledby="door-to-door-day" className="flex min-w-0 flex-col gap-4">
+          <h2
+            id="door-to-door-day"
+            className="text-lg font-semibold tracking-tight text-ink first-letter:uppercase"
+          >
             {formatLongDate(date)}
           </h2>
-          <div className="w-full sm:w-auto">
-            <Button variant="secondary" onClick={() => setDeparturesOpen(true)}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <StatusFilter
+              statuses={STATUSES}
+              value={status}
+              onChange={(nextStatus) => update(date, nextStatus)}
+            />
+            <Button
+              variant="secondary"
+              icon={CalendarClock}
+              className="whitespace-nowrap"
+              onClick={() => setDeparturesOpen(true)}
+            >
               Salidas del día
             </Button>
           </div>
-        </div>
 
-        {bookings.isPending && <p className="text-slate-600">Cargando reservas…</p>}
-        {bookings.isError && <Alert tone="error">{bookings.error.message}</Alert>}
-        {bookings.data?.length === 0 && (
-          <p className="text-slate-600">No hay reservas con este estado este día.</p>
-        )}
-        {bookings.data?.map((booking) => (
-          <DoorToDoorBookingCard key={booking.bookingId} booking={booking} />
-        ))}
-      </section>
+          {bookings.isPending && <Spinner label="Cargando reservas…" />}
+          {bookings.isError && <Alert tone="error">{bookings.error.message}</Alert>}
+          {bookings.data?.length === 0 && (
+            <Card>
+              <EmptyState
+                icon={Inbox}
+                title="No hay reservas con este estado este día."
+                description="Elegí otro día en el calendario o cambiá el estado."
+              />
+            </Card>
+          )}
+          {bookings.data?.map((booking) => (
+            <DoorToDoorBookingCard key={booking.bookingId} booking={booking} />
+          ))}
+        </section>
+      </div>
 
       <DayDeparturesDialog
         date={date}

@@ -1,8 +1,9 @@
+import { CalendarDays, MapPin, Users, Wallet } from 'lucide-react'
 import { isCancellable } from '../../../shared/booking/bookingStatus'
 import type { BookingAccess, BookingSummary } from '../../../shared/booking/types'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
+import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Card, ConfirmButton } from '../../../shared/ui'
+import { Alert, Card, ConfirmButton, DetailList } from '../../../shared/ui'
 import { TRIP_DIRECTION_LABELS, type ExclusiveTrip } from '../../exclusiveTrips'
 import { PaymentPrompt } from '../../payments'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
@@ -20,22 +21,33 @@ export function ExclusiveTripDetails({ booking, trip, access }: ExclusiveTripDet
   const title = `Viaje exclusivo: ${TRIP_DIRECTION_LABELS[trip.direction]}`
 
   return (
-    <Card>
-      <article aria-label={title} className="flex flex-col gap-2">
+    <Card padding="lg">
+      <article aria-label={title} className="flex flex-col gap-4">
         <BookingHeader title={title} booking={booking} />
-        <p className="first-letter:uppercase">
-          {formatLongDate(trip.date)}, {formatTime(trip.agreedTime ?? trip.requestedTime)}
-        </p>
-        <p className="text-slate-600">
-          {trip.originAddress} → {trip.destinationAddress}
-        </p>
-        <p className="text-slate-600">
-          {trip.passengers === 1 ? '1 pasajero' : `${trip.passengers} pasajeros`}
-          {trip.flightCode && ` · Vuelo ${trip.flightCode}`}
-        </p>
-        {trip.quotedPrice !== null && (
-          <p className="font-semibold">Precio: {formatMoney(trip.quotedPrice)}</p>
-        )}
+        <DetailList
+          items={[
+            {
+              icon: CalendarDays,
+              label: 'Fecha',
+              value: `${formatWeekdayDate(trip.date)}, ${formatTime(trip.agreedTime ?? trip.requestedTime)}`,
+            },
+            {
+              icon: MapPin,
+              label: 'Recorrido',
+              value: `${trip.originAddress} → ${trip.destinationAddress}`,
+            },
+            {
+              icon: Users,
+              label: 'Pasajeros',
+              value: `${trip.passengers === 1 ? '1 pasajero' : `${trip.passengers} pasajeros`}${trip.flightCode ? ` · Vuelo ${trip.flightCode}` : ''}`,
+            },
+            trip.quotedPrice !== null && {
+              icon: Wallet,
+              label: 'Precio',
+              value: `Precio: ${formatMoney(trip.quotedPrice)}`,
+            },
+          ]}
+        />
 
         <PaymentPrompt booking={booking} access={access} />
         {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
@@ -45,6 +57,7 @@ export function ExclusiveTripDetails({ booking, trip, access }: ExclusiveTripDet
             question="¿Seguro que querés cancelar este viaje exclusivo?"
             confirmLabel="Sí, cancelar"
             isLoading={changeStatus.isPending}
+            variant="danger-ghost"
             onConfirm={() => changeStatus.mutate('CANCELLED')}
           />
         )}

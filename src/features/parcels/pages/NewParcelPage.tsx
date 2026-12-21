@@ -1,10 +1,22 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { BookingCalendar } from '../../../shared/booking/BookingCalendar'
 import { confirmationState } from '../../../shared/booking/confirmation'
-import { formatDayTitle, formatTime } from '../../../shared/format/dates'
+import { QUOTED_BOOKING_STEPS, formStep } from '../../../shared/booking/bookingSteps'
+import { formatDayTitle } from '../../../shared/format/dates'
 import { BOOKING_CONFIRMED_PATH } from '../../../shared/routing/paths'
-import { Alert, Card, Modal } from '../../../shared/ui'
+import {
+  Alert,
+  BackLink,
+  Card,
+  CardHeader,
+  Modal,
+  PageContainer,
+  PageHeader,
+  Spinner,
+  Stepper,
+} from '../../../shared/ui'
+import { SlotSummary } from '../../catalog/components/SlotSummary'
 import { SlotPicker } from '../../catalog'
 import { getParcelCalendar } from '../api/parcelsApi'
 import { ParcelForm } from '../components/ParcelForm'
@@ -14,14 +26,19 @@ export function NewParcelPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link to="/" className="text-brand underline">
-        Volver
-      </Link>
-      <h1 className="text-xl font-bold">Enviar o retirar un paquete</h1>
+    <PageContainer>
+      <PageHeader
+        before={<BackLink to="/">Volver a servicios</BackLink>}
+        title="Enviar o retirar un paquete"
+        description="Elegí el día y contanos qué llevás. La empresa te pasa el precio antes de confirmar."
+      />
+      <Stepper steps={QUOTED_BOOKING_STEPS} current={formStep(selectedDate)} />
 
-      <Card>
-        <h2 className="mb-2 font-semibold">¿Qué día viaja el paquete?</h2>
+      <Card padding="lg">
+        <CardHeader
+          title="¿Qué día viaja el paquete?"
+          description="Tocá un día disponible para completar el pedido."
+        />
         <BookingCalendar
           queryKey={parcelKeys.calendar}
           fetchDays={getParcelCalendar}
@@ -31,11 +48,16 @@ export function NewParcelPage() {
       </Card>
 
       {selectedDate && (
-        <Modal isOpen title={formatDayTitle(selectedDate)} onClose={() => setSelectedDate(null)}>
+        <Modal
+          isOpen
+          title={formatDayTitle(selectedDate)}
+          description="Contanos qué llevás y quién lo entrega y recibe."
+          onClose={() => setSelectedDate(null)}
+        >
           <DayParcel date={selectedDate} />
         </Modal>
       )}
-    </div>
+    </PageContainer>
   )
 }
 
@@ -50,14 +72,14 @@ function DayParcel({ date }: { readonly date: string }) {
   const slotId = chosenSlotId ?? (slots.data?.length === 1 ? slots.data[0].id : null)
   const currentSlot = slots.data?.find((slot) => slot.id === slotId) ?? null
 
-  if (slots.isPending) return <p className="text-slate-600">Cargando salidas…</p>
+  if (slots.isPending) return <Spinner label="Cargando salidas…" />
   if (slots.isError) return <Alert tone="error">{slots.error.message}</Alert>
   if (slots.data.length === 0) {
     return <Alert tone="info">Ese día ya no se reciben paquetes. Elegí otro día.</Alert>
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {slots.data.length > 1 ? (
         <SlotPicker
           slots={slots.data}
@@ -65,9 +87,7 @@ function DayParcel({ date }: { readonly date: string }) {
           onSelect={(slot) => setChosenSlotId(slot.id)}
         />
       ) : (
-        <p className="font-semibold text-slate-700">
-          {formatTime(slots.data[0].departureTime)} · {slots.data[0].route}
-        </p>
+        <SlotSummary slot={slots.data[0]} />
       )}
       {currentSlot && (
         <ParcelForm

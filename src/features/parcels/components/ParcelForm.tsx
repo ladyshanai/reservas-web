@@ -8,11 +8,11 @@ import {
   toNewCustomer,
 } from '../../../shared/forms/customer'
 import { CustomerFields } from '../../../shared/forms/CustomerFields'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import {
   Alert,
   Button,
   CheckboxField,
+  FormSection,
   RadioGroupField,
   TextAreaField,
   TextField,
@@ -90,85 +90,88 @@ export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
   })
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-      <h2 className="text-lg font-bold">
-        Paquete para el {formatLongDate(slot.date)}, {formatTime(slot.departureTime)}
-      </h2>
+    <form className="flex flex-col gap-6" onSubmit={onSubmit} noValidate>
       {createParcel.isError && <Alert tone="error">{createParcel.error.message}</Alert>}
-      <RadioGroupField
-        legend="¿Qué necesitás?"
-        options={TYPE_OPTIONS}
-        error={errors.type?.message}
-        {...register('type')}
-      />
-      <RadioGroupField
-        legend="Tamaño aproximado"
-        options={SIZE_OPTIONS}
-        error={errors.size?.message}
-        {...register('size')}
-      />
-      <BasePrices date={slot.date} />
-      <TextAreaField
-        label="¿Qué es?"
-        hint="Por ejemplo: caja con ropa, documentos, repuesto."
-        maxLength={500}
-        error={errors.description?.message}
-        {...register('description')}
-      />
-      <TextField
-        label="Dirección de origen"
-        error={errors.originAddress?.message}
-        {...register('originAddress')}
-      />
-      <TextField
-        label="Dirección de destino"
-        error={errors.destinationAddress?.message}
-        {...register('destinationAddress')}
-      />
-      <CheckboxField
-        label="Es un sobre con dinero"
-        hint="Si lo marcás, indicá el monto que lleva."
-        {...register('cashEnvelope')}
-      />
-      {cashEnvelope && (
-        <TextField
-          label="Monto del sobre"
-          inputMode="decimal"
-          error={errors.declaredAmount?.message}
-          {...register('declaredAmount')}
+      <FormSection title="El paquete">
+        <RadioGroupField
+          legend="¿Qué necesitás?"
+          options={TYPE_OPTIONS}
+          error={errors.type?.message}
+          {...register('type')}
         />
-      )}
-      <TextField
-        label="Quién entrega"
-        autoComplete="name"
-        error={errors.senderName?.message}
-        {...register('senderName')}
-      />
-      <TextField
-        label="Teléfono de quien entrega"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        error={errors.senderPhone?.message}
-        {...register('senderPhone')}
-      />
-      <TextField
-        label="Quién recibe"
-        error={errors.recipientName?.message}
-        {...register('recipientName')}
-      />
-      <TextField
-        label="Teléfono de quien recibe"
-        type="tel"
-        inputMode="tel"
-        error={errors.recipientPhone?.message}
-        {...register('recipientPhone')}
-      />
+        <RadioGroupField
+          legend="Tamaño aproximado"
+          options={SIZE_OPTIONS}
+          error={errors.size?.message}
+          {...register('size')}
+        />
+        <BasePrices date={slot.date} />
+        <TextAreaField
+          label="¿Qué es?"
+          hint="Por ejemplo: caja con ropa, documentos, repuesto."
+          maxLength={500}
+          error={errors.description?.message}
+          {...register('description')}
+        />
+        <CheckboxField
+          label="Es un sobre con dinero"
+          hint="Si lo marcás, indicá el monto que lleva."
+          {...register('cashEnvelope')}
+        />
+        {cashEnvelope && (
+          <TextField
+            label="Monto del sobre"
+            inputMode="decimal"
+            error={errors.declaredAmount?.message}
+            {...register('declaredAmount')}
+          />
+        )}
+      </FormSection>
+      <FormSection title="Recorrido" columns={2}>
+        <TextField
+          label="Dirección de origen"
+          error={errors.originAddress?.message}
+          {...register('originAddress')}
+        />
+        <TextField
+          label="Dirección de destino"
+          error={errors.destinationAddress?.message}
+          {...register('destinationAddress')}
+        />
+      </FormSection>
+      <FormSection title="Quién entrega y quién recibe" columns={2}>
+        <TextField
+          label="Quién entrega"
+          autoComplete="name"
+          error={errors.senderName?.message}
+          {...register('senderName')}
+        />
+        <TextField
+          label="Teléfono de quien entrega"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          error={errors.senderPhone?.message}
+          {...register('senderPhone')}
+        />
+        <TextField
+          label="Quién recibe"
+          error={errors.recipientName?.message}
+          {...register('recipientName')}
+        />
+        <TextField
+          label="Teléfono de quien recibe"
+          type="tel"
+          inputMode="tel"
+          error={errors.recipientPhone?.message}
+          {...register('recipientPhone')}
+        />
+      </FormSection>
       <CustomerFields register={register} errors={errors} />
-      <p className="text-sm text-slate-600">
+      <Alert tone="info">
         La empresa te va a pasar el precio final. Después de pedirlo vas a poder agregar fotos.
-      </p>
-      <Button type="submit" isLoading={createParcel.isPending}>
+      </Alert>
+      <Button type="submit" size="lg" fullWidth isLoading={createParcel.isPending}>
         Pedir cotización
       </Button>
     </form>

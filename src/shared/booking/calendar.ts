@@ -31,14 +31,15 @@ export function bookingMonths(today: string): { readonly first: string; readonly
   }
 }
 
-/** Status of each day for the calendar: past days and days the backend did not send are greyed out. */
+/** Status of each day for the calendar: past days, and days the backend did not send (no service). */
 export function dayStatusFrom(
   days: readonly CalendarDay[] | undefined,
   today: string,
 ): (isoDate: string) => DayStatus {
   const byDate = new Map((days ?? []).map((day) => [day.date, day.status]))
   return (isoDate) => {
-    const status = isoDate < today ? undefined : byDate.get(isoDate)
+    if (isoDate < today) return 'past'
+    const status = byDate.get(isoDate)
     if (status === 'AVAILABLE') return 'available'
     if (status === 'FULL') return 'full'
     return 'unavailable'

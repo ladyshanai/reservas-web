@@ -1,3 +1,4 @@
+export { CompanyBrand } from './components/CompanyBrand'
 export { CompanyLogo } from './components/CompanyLogo'
 export { DEFAULT_TITLE, useBrandTheme } from './hooks/useBrandTheme'
 export { useCompany } from './hooks/useCompany'

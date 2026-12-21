@@ -4,7 +4,7 @@ import {
   ADMIN_PARCELS_PATH,
   ADMIN_PATH,
   AdminExclusiveTripsPage,
-  AdminLayout,
+  AdminShell,
   AdminParcelsPage,
   DoorToDoorPage,
   BLOCKED_PERIODS_PATH,
@@ -28,6 +28,8 @@ import {
 import { NEW_PARCEL_PATH, NewParcelPage } from '../features/parcels'
 import { PAYMENT_RESULT_PATH, PaymentResultPage } from '../features/payments'
 import { LandingPage } from '../features/customer/LandingPage'
+import { AuthLayout } from './layouts/AuthLayout'
+import { PublicLayout } from './layouts/PublicLayout'
 import { RootLayout } from './RootLayout'
 
 export const routes: RouteObject[] = [
@@ -35,26 +37,36 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     children: [
       // Public layer: anyone books and looks up a booking, without an account.
-      { path: '/', element: <LandingPage /> },
-      { path: NEW_BOOKING_PATH, element: <NewBookingPage /> },
-      { path: NEW_PARCEL_PATH, element: <NewParcelPage /> },
-      { path: NEW_EXCLUSIVE_TRIP_PATH, element: <NewExclusiveTripPage /> },
-      { path: BOOKING_CONFIRMED_PATH, element: <BookingConfirmationPage /> },
-      { path: PAYMENT_RESULT_PATH, element: <PaymentResultPage /> },
-      { path: MY_BOOKING_PATH, element: <MyBookingPage /> },
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: '/', element: <LandingPage /> },
+          { path: NEW_BOOKING_PATH, element: <NewBookingPage /> },
+          { path: NEW_PARCEL_PATH, element: <NewParcelPage /> },
+          { path: NEW_EXCLUSIVE_TRIP_PATH, element: <NewExclusiveTripPage /> },
+          { path: BOOKING_CONFIRMED_PATH, element: <BookingConfirmationPage /> },
+          { path: PAYMENT_RESULT_PATH, element: <PaymentResultPage /> },
+          { path: MY_BOOKING_PATH, element: <MyBookingPage /> },
+        ],
+      },
       // Admin layer: only the company, with its login.
       {
-        path: LOGIN_PATH,
-        element: (
-          <RedirectIfAuthenticated>
-            <LoginPage />
-          </RedirectIfAuthenticated>
-        ),
+        element: <AuthLayout />,
+        children: [
+          {
+            path: LOGIN_PATH,
+            element: (
+              <RedirectIfAuthenticated>
+                <LoginPage />
+              </RedirectIfAuthenticated>
+            ),
+          },
+        ],
       },
       {
         element: (
           <RequireAuth role="ADMIN">
-            <AdminLayout />
+            <AdminShell />
           </RequireAuth>
         ),
         children: [

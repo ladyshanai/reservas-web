@@ -1,8 +1,9 @@
+import { Armchair, CalendarDays, MapPin, Route } from 'lucide-react'
 import { isCancellable } from '../../../shared/booking/bookingStatus'
 import type { BookingAccess } from '../../../shared/booking/types'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
+import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Card, ConfirmButton } from '../../../shared/ui'
+import { Alert, Card, ConfirmButton, DetailList } from '../../../shared/ui'
 import { PaymentPrompt } from '../../payments'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
 import type { CustomerBooking } from '../types'
@@ -20,24 +21,29 @@ export function DoorToDoorDetails({
 }: DoorToDoorDetailsProps) {
   const changeStatus = useChangeBookingStatus(access)
   return (
-    <Card>
-      <article aria-label={booking.offeringName} className="flex flex-col gap-2">
+    <Card padding="lg">
+      <article aria-label={booking.offeringName} className="flex flex-col gap-4">
         <BookingHeader title={booking.offeringName} booking={booking} />
-        <p className="first-letter:uppercase">
-          {formatLongDate(booking.date)}
-          {booking.departureTime && `, ${formatTime(booking.departureTime)}`}
-        </p>
-        {booking.route && <p className="text-slate-600">{booking.route}</p>}
-        {transfer && (
-          <p className="text-slate-600">
-            {transfer.originAddress} → {transfer.destinationAddress}
-            {transfer.flightCode && ` · Vuelo ${transfer.flightCode}`}
-          </p>
-        )}
-        <p className="text-slate-600">
-          {booking.seats === 1 ? '1 lugar' : `${booking.seats} lugares`}
-          {booking.appliedPrice !== null && ` · ${formatMoney(booking.appliedPrice)}`}
-        </p>
+        <DetailList
+          items={[
+            {
+              icon: CalendarDays,
+              label: 'Fecha',
+              value: `${formatWeekdayDate(booking.date)}${booking.departureTime ? `, ${formatTime(booking.departureTime)}` : ''}`,
+            },
+            booking.route ? { icon: Route, label: 'Salida', value: booking.route } : null,
+            transfer && {
+              icon: MapPin,
+              label: 'Recorrido',
+              value: `${transfer.originAddress} → ${transfer.destinationAddress}${transfer.flightCode ? ` · Vuelo ${transfer.flightCode}` : ''}`,
+            },
+            {
+              icon: Armchair,
+              label: 'Lugares',
+              value: `${booking.seats === 1 ? '1 lugar' : `${booking.seats} lugares`}${booking.appliedPrice !== null ? ` · ${formatMoney(booking.appliedPrice)}` : ''}`,
+            },
+          ]}
+        />
 
         <PaymentPrompt booking={booking} access={access} />
         {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
@@ -47,6 +53,7 @@ export function DoorToDoorDetails({
             question="¿Seguro que querés cancelar esta reserva?"
             confirmLabel="Sí, cancelar"
             isLoading={changeStatus.isPending}
+            variant="danger-ghost"
             onConfirm={() => changeStatus.mutate('CANCELLED')}
           />
         )}

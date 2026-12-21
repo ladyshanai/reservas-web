@@ -26,8 +26,8 @@ export function CustomerFields<T extends WithCustomer>({
   // Every form that uses this component has the same "customer" shape.
   const registerField = register as unknown as UseFormRegister<WithCustomer>
   return (
-    <fieldset className="flex flex-col gap-4">
-      <legend className="mb-2 text-lg font-bold">Tus datos</legend>
+    <fieldset className="flex min-w-0 flex-col gap-4">
+      <legend className="mb-1 text-sm font-semibold text-ink">Tus datos</legend>
       <TextField
         label="Nombre y apellido"
         autoComplete="name"

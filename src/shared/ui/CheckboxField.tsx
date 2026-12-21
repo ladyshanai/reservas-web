@@ -14,11 +14,14 @@ export function CheckboxField({ label, hint, ref, ...rest }: CheckboxFieldProps)
   const hintId = `${id}-hint`
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="flex min-h-11 items-center gap-2 font-medium">
+      <label
+        htmlFor={id}
+        className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium text-ink"
+      >
         <input
           id={id}
           type="checkbox"
-          className="size-5"
+          className="focus-ring size-5 shrink-0 cursor-pointer rounded accent-brand"
           aria-describedby={hint ? hintId : undefined}
           ref={ref}
           {...rest}
@@ -26,7 +29,7 @@ export function CheckboxField({ label, hint, ref, ...rest }: CheckboxFieldProps)
         {label}
       </label>
       {hint && (
-        <p id={hintId} className="text-sm text-slate-600">
+        <p id={hintId} className="-mt-2 pl-8 text-sm text-ink-muted">
           {hint}
         </p>
       )}

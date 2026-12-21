@@ -1,8 +1,9 @@
+import { Banknote, CalendarDays, Camera, FileText, Route, User, Wallet } from 'lucide-react'
 import { QuoteDecision } from '../../../shared/booking/QuoteDecision'
 import type { BookingAccess, BookingSummary } from '../../../shared/booking/types'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
+import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Card } from '../../../shared/ui'
+import { Alert, Card, DetailList } from '../../../shared/ui'
 import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, type Parcel } from '../../parcels'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
 import { BookingHeader } from './BookingHeader'
@@ -20,33 +21,45 @@ export function ParcelDetails({ booking, parcel, access }: ParcelDetailsProps) {
   const photoCount = parcel.photoIds.length
 
   return (
-    <Card>
-      <article aria-label={title} className="flex flex-col gap-2">
+    <Card padding="lg">
+      <article aria-label={title} className="flex flex-col gap-4">
         <BookingHeader title={title} booking={booking} />
-        <p className="first-letter:uppercase">
-          {formatLongDate(parcel.date)}, {formatTime(parcel.departureTime)}
-        </p>
-        <p className="text-slate-600">{parcel.route}</p>
-        <p className="text-slate-600">{parcel.description}</p>
-        <p className="text-slate-600">
-          Recibe {parcel.recipientName} ({parcel.recipientPhone})
-        </p>
-        {parcel.cashEnvelope && parcel.declaredAmount !== null && (
-          <p className="text-slate-600">Sobre con dinero: {formatMoney(parcel.declaredAmount)}</p>
-        )}
-
+        <DetailList
+          items={[
+            {
+              icon: CalendarDays,
+              label: 'Fecha',
+              value: `${formatWeekdayDate(parcel.date)}, ${formatTime(parcel.departureTime)}`,
+            },
+            { icon: Route, label: 'Salida', value: parcel.route },
+            { icon: FileText, label: 'Contenido', value: parcel.description },
+            {
+              icon: User,
+              label: 'Recibe',
+              value: `Recibe ${parcel.recipientName} (${parcel.recipientPhone})`,
+            },
+            parcel.cashEnvelope &&
+              parcel.declaredAmount !== null && {
+                icon: Banknote,
+                label: 'Sobre',
+                value: `Sobre con dinero: ${formatMoney(parcel.declaredAmount)}`,
+              },
+            parcel.quotedPrice !== null && {
+              icon: Wallet,
+              label: 'Precio',
+              value: `Precio: ${formatMoney(parcel.quotedPrice)}`,
+            },
+            photoCount > 0 && {
+              icon: Camera,
+              label: 'Fotos',
+              value: photoCount === 1 ? '1 foto cargada.' : `${photoCount} fotos cargadas.`,
+            },
+          ]}
+        />
         {parcel.status === 'REQUESTED' && (
-          <p className="text-slate-600">Esperando la cotización de la empresa.</p>
-        )}
-        {parcel.quotedPrice !== null && (
-          <p className="font-semibold">Precio: {formatMoney(parcel.quotedPrice)}</p>
+          <Alert tone="info">Esperando la cotización de la empresa.</Alert>
         )}
 
-        {photoCount > 0 && (
-          <p className="text-slate-600">
-            {photoCount === 1 ? '1 foto cargada.' : `${photoCount} fotos cargadas.`}
-          </p>
-        )}
         {parcel.status === 'REQUESTED' && (
           <PhotoUploader access={access} currentCount={photoCount} />
         )}

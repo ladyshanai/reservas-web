@@ -1,5 +1,6 @@
 import { useId, type InputHTMLAttributes } from 'react'
-import { classNames } from './classNames'
+import { FieldMessages } from './FieldMessages'
+import { controlClasses, fieldIds } from './fieldStyles'
 
 export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   readonly label: string
@@ -10,37 +11,26 @@ export interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElemen
 
 export function TextField({ label, error, hint, className, ...rest }: TextFieldProps) {
   const id = useId()
-  const hintId = `${id}-hint`
-  const errorId = `${id}-error`
-  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined
+  const { hintId, errorId, describedBy } = fieldIds(id, hint, error)
 
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-ink">
         {label}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={classNames(
-          'min-h-11 rounded-lg border bg-white px-3 py-2',
-          'focus:outline-2 focus:outline-offset-1 focus:outline-brand',
-          error ? 'border-red-700' : 'border-slate-300',
-          className,
-        )}
+        className={controlClasses(Boolean(error), classNameFor(rest.type, className))}
         {...rest}
       />
-      {hint && (
-        <p id={hintId} className="text-sm text-slate-600">
-          {hint}
-        </p>
-      )}
-      {error && (
-        <p id={errorId} className="text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <FieldMessages hintId={hintId} errorId={errorId} hint={hint} error={error} />
     </div>
   )
+}
+
+/** Same height for every input; file inputs keep their own padding. */
+function classNameFor(type: string | undefined, className: string | undefined) {
+  return [type === 'file' ? 'py-2 text-sm' : 'min-h-11 py-2', className].filter(Boolean).join(' ')
 }

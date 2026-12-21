@@ -9,9 +9,8 @@ import {
   toNewCustomer,
 } from '../../../shared/forms/customer'
 import { CustomerFields } from '../../../shared/forms/CustomerFields'
-import { formatLongDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Button, RadioGroupField, TextField } from '../../../shared/ui'
+import { Alert, Button, FormSection, RadioGroupField, TextField } from '../../../shared/ui'
 import type { OfferingRate } from '../../catalog'
 import { useCreateExclusiveTrip } from '../hooks/useExclusiveTrips'
 import { TRIP_DIRECTION_LABELS } from '../labels'
@@ -78,43 +77,48 @@ export function ExclusiveTripForm({ day, price, onBooked }: ExclusiveTripFormPro
   })
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-      <h2 className="text-lg font-bold">Viaje exclusivo, {formatLongDate(day.date)}</h2>
+    <form className="flex flex-col gap-6" onSubmit={onSubmit} noValidate>
       {createTrip.isError && <Alert tone="error">{createTrip.error.message}</Alert>}
-      <RadioGroupField
-        legend="¿Qué necesitás?"
-        options={DIRECTION_OPTIONS}
-        error={errors.direction?.message}
-        {...register('direction')}
-      />
-      <TextField
-        label="Horario deseado"
-        type="time"
-        hint="El horario en que querés salir."
-        error={errors.requestedTime?.message}
-        {...register('requestedTime')}
-      />
-      <TextField
-        label="Pasajeros"
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={day.maxPassengers}
-        hint={`Hasta ${day.maxPassengers}.`}
-        error={errors.passengers?.message}
-        {...register('passengers', { valueAsNumber: true })}
-      />
-      <TextField
-        label="Dirección de origen"
-        autoComplete="street-address"
-        error={errors.originAddress?.message}
-        {...register('originAddress')}
-      />
-      <TextField
-        label="Dirección de destino"
-        error={errors.destinationAddress?.message}
-        {...register('destinationAddress')}
-      />
+      <FormSection title="Tu viaje">
+        <RadioGroupField
+          legend="¿Qué necesitás?"
+          options={DIRECTION_OPTIONS}
+          error={errors.direction?.message}
+          {...register('direction')}
+        />
+      </FormSection>
+      <FormSection columns={2}>
+        <TextField
+          label="Horario deseado"
+          type="time"
+          hint="El horario en que querés salir."
+          error={errors.requestedTime?.message}
+          {...register('requestedTime')}
+        />
+        <TextField
+          label="Pasajeros"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={day.maxPassengers}
+          hint={`Hasta ${day.maxPassengers}.`}
+          error={errors.passengers?.message}
+          {...register('passengers', { valueAsNumber: true })}
+        />
+      </FormSection>
+      <FormSection columns={2}>
+        <TextField
+          label="Dirección de origen"
+          autoComplete="street-address"
+          error={errors.originAddress?.message}
+          {...register('originAddress')}
+        />
+        <TextField
+          label="Dirección de destino"
+          error={errors.destinationAddress?.message}
+          {...register('destinationAddress')}
+        />
+      </FormSection>
       <TextField
         label="Código de vuelo (opcional)"
         hint="Solo si vas o venís del aeropuerto, por ejemplo AR1234."
@@ -124,13 +128,13 @@ export function ExclusiveTripForm({ day, price, onBooked }: ExclusiveTripFormPro
       />
       <CustomerFields register={register} errors={errors} />
       {price ? (
-        <p className="text-lg font-semibold">
+        <p className="rounded-lg border border-line bg-canvas px-4 py-3 text-lg font-semibold text-ink">
           Total: {formatMoney(price.amount, price.currency)} por el viaje
         </p>
       ) : (
         <Alert tone="error">Ese día todavía no tiene precio. Consultá a la empresa.</Alert>
       )}
-      <Button type="submit" isLoading={createTrip.isPending} disabled={!price}>
+      <Button type="submit" size="lg" fullWidth isLoading={createTrip.isPending} disabled={!price}>
         Reservar y pagar
       </Button>
     </form>

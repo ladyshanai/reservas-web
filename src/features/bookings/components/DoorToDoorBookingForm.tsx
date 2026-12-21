@@ -9,9 +9,8 @@ import {
   toNewCustomer,
 } from '../../../shared/forms/customer'
 import { CustomerFields } from '../../../shared/forms/CustomerFields'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Button, TextField } from '../../../shared/ui'
+import { Alert, Button, FormSection, TextField } from '../../../shared/ui'
 import { useCreateDoorToDoorBooking } from '../hooks/useBookingMutations'
 import {
   doorToDoorBookingSchema,
@@ -85,32 +84,33 @@ export function DoorToDoorBookingForm({ slot, rate, onBooked }: DoorToDoorBookin
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
-      <h2 className="text-lg font-bold">
-        Reservar {formatLongDate(slot.date)}, {formatTime(slot.departureTime)}
-      </h2>
+    <form className="flex flex-col gap-6" onSubmit={onSubmit} noValidate>
       {createBooking.isError && <Alert tone="error">{createBooking.error.message}</Alert>}
-      <TextField
-        label="Lugares"
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={maxSeats}
-        hint={`Hasta ${maxSeats}.`}
-        error={errors.seats?.message}
-        {...register('seats', { valueAsNumber: true })}
-      />
-      <TextField
-        label="Dirección de origen"
-        autoComplete="street-address"
-        error={errors.originAddress?.message}
-        {...register('originAddress')}
-      />
-      <TextField
-        label="Dirección de destino"
-        error={errors.destinationAddress?.message}
-        {...register('destinationAddress')}
-      />
+      <FormSection title="Tu viaje">
+        <TextField
+          label="Lugares"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={maxSeats}
+          hint={`Hasta ${maxSeats}.`}
+          error={errors.seats?.message}
+          {...register('seats', { valueAsNumber: true })}
+        />
+      </FormSection>
+      <FormSection columns={2}>
+        <TextField
+          label="Dirección de origen"
+          autoComplete="street-address"
+          error={errors.originAddress?.message}
+          {...register('originAddress')}
+        />
+        <TextField
+          label="Dirección de destino"
+          error={errors.destinationAddress?.message}
+          {...register('destinationAddress')}
+        />
+      </FormSection>
       <TextField
         label="Código de vuelo (opcional)"
         hint="Solo si vas o venís del aeropuerto, por ejemplo AR1234."
@@ -119,10 +119,13 @@ export function DoorToDoorBookingForm({ slot, rate, onBooked }: DoorToDoorBookin
         {...register('flightCode')}
       />
       <CustomerFields register={register} errors={errors} />
-      <p className="text-lg font-semibold" aria-live="polite">
+      <p
+        className="rounded-lg border border-line bg-canvas px-4 py-3 text-lg font-semibold text-ink"
+        aria-live="polite"
+      >
         Total: {total === null ? '—' : formatMoney(total, rate.currency)}
       </p>
-      <Button type="submit" isLoading={createBooking.isPending}>
+      <Button type="submit" size="lg" fullWidth isLoading={createBooking.isPending}>
         Reservar y pagar
       </Button>
     </form>

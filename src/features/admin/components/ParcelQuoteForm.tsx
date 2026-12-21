@@ -33,16 +33,18 @@ export function ParcelQuoteForm({ parcelId, currentPrice, basePrice }: ParcelQuo
   )
 
   return (
-    <form className="flex flex-col gap-2" onSubmit={onSubmit} noValidate>
+    <form className="flex flex-col gap-3 sm:flex-row sm:items-start" onSubmit={onSubmit} noValidate>
       {quote.isError && <Alert tone="error">{quote.error.message}</Alert>}
-      <TextField
-        label="Precio"
-        inputMode="decimal"
-        hint={basePrice === null ? undefined : `Precio base: ${formatMoney(basePrice)}`}
-        error={errors.price?.message}
-        {...register('price')}
-      />
-      <Button type="submit" isLoading={quote.isPending}>
+      <div className="sm:flex-1">
+        <TextField
+          label="Precio"
+          inputMode="decimal"
+          hint={basePrice === null ? undefined : `Precio base: ${formatMoney(basePrice)}`}
+          error={errors.price?.message}
+          {...register('price')}
+        />
+      </div>
+      <Button type="submit" className="sm:mt-7" isLoading={quote.isPending}>
         {currentPrice === null ? 'Enviar cotización' : 'Corregir cotización'}
       </Button>
     </form>

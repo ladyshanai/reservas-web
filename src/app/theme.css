@@ -1,0 +1,94 @@
+/*
+ * Design tokens of reservas-web. Components use only these names (bg-surface, text-ink-muted,
+ * border-line, bg-brand...), never Tailwind's palette (slate-*, red-*...): the default palette is
+ * switched off below, so a class like text-slate-600 does not exist.
+ *
+ * Two layers:
+ * - Brand: each company can change it. useBrandTheme replaces --color-brand, --color-brand-accent
+ *   and their text colors (--color-on-brand, --color-on-accent) at runtime with the company's own;
+ *   the hover, active and soft shades are derived from --color-brand, so they follow.
+ * - Neutrals and states: the same for every company.
+ *
+ * Contrast (WCAG 2.2 AA), checked: ink and ink-muted on surface and canvas >= 4.5:1;
+ * ink-muted is not used on surface-muted (4.3:1). *-ink colors are the ones for text on white or
+ * on their *-soft background; success and warning themselves are for icons and borders only.
+ * line-strong (inputs) is >= 3:1 on white. ink-subtle is decorative or disabled only.
+ *
+ * Radii: controls rounded-lg (8 px), cards rounded-xl (12 px), dialogs rounded-2xl (16 px).
+ * Breakpoints: Tailwind's (sm 640, md 768, lg 1024, xl 1280). Spacing: Tailwind's 4 px scale.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Brand (runtime, per company). Fallback: generic blue and yellow. */
+  --color-brand: #1d4ed8;
+  --color-brand-hover: color-mix(in oklab, var(--color-brand) 84%, black);
+  --color-brand-active: color-mix(in oklab, var(--color-brand) 72%, black);
+  --color-brand-soft: color-mix(in oklab, var(--color-brand) 7%, white);
+  --color-brand-muted: color-mix(in oklab, var(--color-brand) 20%, white);
+  --color-on-brand: #ffffff;
+  --color-brand-accent: #facc15;
+  --color-on-accent: #0f172a;
+
+  /* Neutrals */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f5f9;
+  --color-surface-inverse: #0f172a;
+  --color-ink: #0f172a;
+  --color-ink-muted: #64748b;
+  --color-ink-subtle: #94a3b8;
+  --color-ink-inverse: #f8fafc;
+  --color-ink-inverse-muted: #cbd5e1;
+  --color-line: #e2e8f0;
+  --color-line-strong: #8a94a6;
+  --color-overlay: rgb(15 23 42 / 0.5);
+
+  /* States */
+  --color-success: #059669;
+  --color-success-ink: #047857;
+  --color-success-soft: #ecfdf5;
+  --color-success-line: #a7f3d0;
+  --color-warning: #d97706;
+  --color-warning-ink: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-warning-line: #fde68a;
+  --color-danger: #dc2626;
+  --color-danger-hover: #b91c1c;
+  --color-danger-ink: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-danger-line: #fecaca;
+
+  /* Typography: Inter is bundled with the app (no external font server). */
+  --font-sans:
+    'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Soft, discreet shadows. */
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 12px 32px -8px rgb(15 23 42 / 0.16), 0 4px 8px -4px rgb(15 23 42 / 0.06);
+
+  /* Transitions: 150 ms by default (transition-*), 200-250 ms for panels and dialogs. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Visible keyboard focus, the same everywhere. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+/* Focus on dark or brand-colored backgrounds (sidebar, colored header). */
+@utility focus-ring-inverse {
+  &:focus-visible {
+    outline: 2px solid var(--color-white);
+    outline-offset: 2px;
+  }
+}

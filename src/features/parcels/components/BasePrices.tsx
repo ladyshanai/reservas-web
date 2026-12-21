@@ -16,7 +16,7 @@ export function BasePrices({ date }: { readonly date: string }) {
     return null
   }
   return (
-    <p className="text-sm text-slate-600">
+    <p className="text-sm text-ink-muted">
       Precio base: {prices.join(' · ')}. La empresa te confirma el precio final.
     </p>
   )

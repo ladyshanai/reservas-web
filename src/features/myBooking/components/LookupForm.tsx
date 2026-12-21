@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import type { BookingAccess } from '../../../shared/booking/types'
@@ -45,7 +46,7 @@ export function LookupForm({ initial, onSubmit, isLoading, error }: LookupFormPr
         error={errors.phone?.message}
         {...register('phone')}
       />
-      <Button type="submit" isLoading={isLoading}>
+      <Button type="submit" size="lg" fullWidth icon={Search} isLoading={isLoading}>
         Buscar reserva
       </Button>
     </form>

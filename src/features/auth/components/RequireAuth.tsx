@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
-import { Alert } from '../../../shared/ui'
+import { Alert, Spinner } from '../../../shared/ui'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import type { Role } from '../types'
 import { LOGIN_PATH } from '../paths'
@@ -20,17 +20,29 @@ export function RequireAuth({ children, role }: RequireAuthProps) {
   const { data: user, isPending, isError, error } = useCurrentUser()
 
   if (isPending) {
-    return <p className="text-slate-600">Cargando…</p>
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <Spinner />
+      </div>
+    )
   }
   if (isError) {
-    return <Alert tone="error">{error.message}</Alert>
+    return (
+      <div className="mx-auto max-w-md px-4 py-10">
+        <Alert tone="error">{error.message}</Alert>
+      </div>
+    )
   }
   if (!user) {
     const from = `${location.pathname}${location.search}`
     return <Navigate to={LOGIN_PATH} replace state={{ from }} />
   }
   if (role && user.role !== role) {
-    return <Alert tone="error">No tenés permiso para ver esta sección.</Alert>
+    return (
+      <div className="mx-auto max-w-md px-4 py-10">
+        <Alert tone="error">No tenés permiso para ver esta sección.</Alert>
+      </div>
+    )
   }
   return children
 }

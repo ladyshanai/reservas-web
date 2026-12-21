@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeColor, safeLogoUrl } from './hooks/useBrandTheme'
+import { readableTextOn, safeColor, safeLogoUrl } from './hooks/useBrandTheme'
 
 describe('brand theme guards', () => {
   it.each(['#0548B0', '#fde718'])('accepts color %s', (color) => {
@@ -24,5 +24,14 @@ describe('brand theme guards', () => {
     '//evil.com/l.png',
   ])('rejects logo %s', (url) => {
     expect(safeLogoUrl(url)).toBeNull()
+  })
+
+  it.each([
+    ['#1d4ed8', '#ffffff'],
+    ['#0548b0', '#ffffff'],
+    ['#facc15', '#0f172a'],
+    ['#fde718', '#0f172a'],
+  ])('picks a readable text color on %s', (background, text) => {
+    expect(readableTextOn(background)).toBe(text)
   })
 })

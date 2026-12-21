@@ -1,13 +1,12 @@
+import { CircleCheck, CircleX, Home, Ticket } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
+import { BookingCodeCard } from '../../../shared/booking/BookingCodeCard'
+import { PAID_BOOKING_STEPS } from '../../../shared/booking/bookingSteps'
 import { accessState, readAccess } from '../../../shared/booking/confirmation'
-import { formatBookingCode } from '../../../shared/format/bookingCode'
 import { MY_BOOKING_PATH } from '../../../shared/routing/paths'
-import { Alert, Card } from '../../../shared/ui'
+import { Alert, ButtonLink, Card, PageContainer, Spinner, Stepper } from '../../../shared/ui'
 import { useConfirmPayment } from '../hooks/usePayments'
-
-const LINK_CLASSES =
-  'flex min-h-11 items-center justify-center rounded-lg px-4 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
 
 /** The customer comes back from the payment page: the backend checks the payment with the provider. */
 export function PaymentResultPage() {
@@ -27,58 +26,65 @@ export function PaymentResultPage() {
   }, [code, confirm])
 
   const myBookingLink = (
-    <Link
+    <ButtonLink
       to={MY_BOOKING_PATH}
       state={access?.code === code ? accessState(access) : undefined}
-      className={`${LINK_CLASSES} bg-brand text-white`}
+      icon={Ticket}
     >
       Ver mi reserva
-    </Link>
+    </ButtonLink>
   )
 
   if (!code) {
     return (
-      <Card className="flex flex-col gap-4">
-        <Alert tone="error">Falta el código de la reserva.</Alert>
-        {myBookingLink}
-      </Card>
+      <PageContainer>
+        <Card padding="lg" className="flex flex-col gap-4">
+          <Alert tone="error">Falta el código de la reserva.</Alert>
+          <div>{myBookingLink}</div>
+        </Card>
+      </PageContainer>
     )
   }
 
   return (
-    <Card className="flex flex-col gap-4">
-      {(confirm.isIdle || confirm.isPending) && (
-        <p className="text-slate-600">Estamos verificando tu pago…</p>
-      )}
-      {confirm.isError && (
-        <>
-          <h1 className="text-xl font-bold">No pudimos confirmar el pago</h1>
-          <Alert tone="error">{confirm.error.message}</Alert>
-        </>
-      )}
+    <PageContainer>
       {confirm.isSuccess && (
-        <>
-          <h1 className="text-xl font-bold">¡Pago aprobado!</h1>
-          <p>Tu reserva quedó confirmada.</p>
-          <div className="rounded-lg bg-slate-100 p-4 text-center">
-            <p className="text-sm text-slate-600">Tu código de reserva</p>
-            <p
-              className="font-mono text-3xl font-bold tracking-widest"
-              aria-label="Código de reserva"
-            >
-              {formatBookingCode(confirm.data.bookingCode)}
-            </p>
+        <Stepper steps={PAID_BOOKING_STEPS} current={PAID_BOOKING_STEPS.length - 1} />
+      )}
+      <Card padding="lg" className="flex flex-col gap-6">
+        {(confirm.isIdle || confirm.isPending) && (
+          <Spinner label="Estamos verificando tu pago…" className="justify-center py-6" />
+        )}
+        {confirm.isError && (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-danger-soft text-danger">
+              <CircleX aria-hidden className="size-7" />
+            </span>
+            <h1 className="text-2xl font-semibold tracking-tight">No pudimos confirmar el pago</h1>
+            <Alert tone="error">{confirm.error.message}</Alert>
           </div>
-        </>
-      )}
-      {!confirm.isPending && !confirm.isIdle && (
-        <>
-          {myBookingLink}
-          <Link to="/" className={`${LINK_CLASSES} border border-brand bg-white text-brand`}>
-            Volver al inicio
-          </Link>
-        </>
-      )}
-    </Card>
+        )}
+        {confirm.isSuccess && (
+          <>
+            <div className="flex flex-col items-center gap-3 text-center">
+              <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
+                <CircleCheck aria-hidden className="size-7" />
+              </span>
+              <h1 className="text-2xl font-semibold tracking-tight">¡Pago aprobado!</h1>
+              <p className="text-ink-muted">Tu reserva quedó confirmada.</p>
+            </div>
+            <BookingCodeCard code={confirm.data.bookingCode} />
+          </>
+        )}
+        {!confirm.isPending && !confirm.isIdle && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
+            {myBookingLink}
+            <ButtonLink to="/" variant="secondary" icon={Home}>
+              Volver al inicio
+            </ButtonLink>
+          </div>
+        )}
+      </Card>
+    </PageContainer>
   )
 }

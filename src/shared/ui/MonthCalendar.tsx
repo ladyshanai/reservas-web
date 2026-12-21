@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   addDays,
@@ -11,8 +12,11 @@ import {
 } from '../format/dates'
 import { classNames } from './classNames'
 
-/** How a booking calendar paints a day; only "available" days can be chosen. */
-export type DayStatus = 'available' | 'full' | 'unavailable'
+/**
+ * How a booking calendar paints a day; only "available" days can be chosen. "unavailable" is a
+ * coming day without service; "past" days are shown fainter so both are not confused.
+ */
+export type DayStatus = 'available' | 'full' | 'unavailable' | 'past'
 
 export interface MonthCalendarProps {
   /** Selected day, "YYYY-MM-DD", or null when none is chosen yet. */
@@ -56,18 +60,24 @@ const STATUS_LABELS: Record<DayStatus, string> = {
   available: 'disponible',
   full: 'sin lugar',
   unavailable: 'sin servicio',
+  past: 'fecha pasada',
 }
 
+/**
+ * Each state differs in more than color: available days have a dot and a border, full days are
+ * crossed out, past days are fainter than days without service.
+ */
 const STATUS_STYLES: Record<DayStatus, string> = {
-  available: 'border border-emerald-600 bg-emerald-50 text-emerald-900 hover:bg-emerald-100',
-  full: 'cursor-not-allowed border border-red-300 bg-red-50 text-red-700',
-  unavailable: 'cursor-not-allowed text-slate-400',
+  available:
+    'border border-success-line bg-success-soft font-semibold text-success-ink hover:border-success hover:bg-success-line',
+  full: 'cursor-not-allowed border border-danger-line bg-danger-soft text-danger-ink line-through decoration-2',
+  unavailable: 'cursor-not-allowed text-ink-muted',
+  past: 'cursor-not-allowed text-ink-subtle opacity-70',
 }
 
 const NAV_BUTTON =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-brand bg-white px-3 ' +
-  'font-semibold text-brand hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand'
+  'focus-ring flex size-11 items-center justify-center rounded-lg border border-line bg-surface text-ink ' +
+  'transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-surface'
 
 function clampMonth(month: string, minMonth?: string, maxMonth?: string): string {
   if (minMonth && month < minMonth) return minMonth
@@ -75,12 +85,10 @@ function clampMonth(month: string, minMonth?: string, maxMonth?: string): string
   return month
 }
 
-function dayStyle(isSelected: boolean, isToday: boolean, status: DayStatus | undefined) {
-  if (isSelected) return 'bg-brand text-white'
-  if (status) {
-    return classNames(STATUS_STYLES[status], isToday && 'underline decoration-2 underline-offset-4')
-  }
-  return classNames('hover:bg-slate-100', isToday && 'border border-brand text-brand')
+function dayStyle(isSelected: boolean, status: DayStatus | undefined) {
+  if (isSelected) return 'bg-brand font-semibold text-on-brand shadow-sm'
+  if (status) return STATUS_STYLES[status]
+  return 'text-ink hover:bg-surface-muted'
 }
 
 /** Month grid always open: one tap picks the day. */
@@ -156,27 +164,30 @@ export function MonthCalendar({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+    <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          className={NAV_BUTTON}
-          aria-label="Mes anterior"
-          disabled={Boolean(minMonth && month <= minMonth)}
-          onClick={() => showMonth(addMonths(month, -1))}
+        <p
+          aria-live="polite"
+          className="text-base font-semibold tracking-tight first-letter:uppercase"
         >
-          ‹
-        </button>
-        <p aria-live="polite" className="font-bold first-letter:uppercase">
           {formatMonthYear(month)}
         </p>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            className={NAV_BUTTON}
+            className={`${NAV_BUTTON} w-auto px-3 text-sm font-medium`}
             onClick={() => (dayStatus ? showMonth(startOfMonth(today)) : onChange(today))}
           >
             Hoy
+          </button>
+          <button
+            type="button"
+            className={NAV_BUTTON}
+            aria-label="Mes anterior"
+            disabled={Boolean(minMonth && month <= minMonth)}
+            onClick={() => showMonth(addMonths(month, -1))}
+          >
+            <ChevronLeft aria-hidden className="size-5" />
           </button>
           <button
             type="button"
@@ -185,17 +196,26 @@ export function MonthCalendar({
             disabled={Boolean(maxMonth && month >= maxMonth)}
             onClick={() => showMonth(addMonths(month, 1))}
           >
-            ›
+            <ChevronRight aria-hidden className="size-5" />
           </button>
         </div>
       </div>
 
-      <table ref={gridRef} className="w-full table-fixed border-collapse text-center">
+      {/* On phones the grid takes the card's side padding too, so each day stays 44 px wide. */}
+      <table
+        ref={gridRef}
+        className="-mx-3 w-[calc(100%+1.5rem)] table-fixed border-collapse text-center sm:mx-0 sm:w-full"
+      >
         <caption className="sr-only">Elegí un día de {formatMonthYear(month)}</caption>
         <thead>
           <tr>
             {WEEKDAYS.map(([short, long]) => (
-              <th key={short} scope="col" abbr={long} className="pb-1 text-sm text-slate-600">
+              <th
+                key={short}
+                scope="col"
+                abbr={long}
+                className="pb-2 text-xs font-medium tracking-wide text-ink-muted uppercase"
+              >
                 {short}
               </th>
             ))}
@@ -207,6 +227,8 @@ export function MonthCalendar({
               {week.map((day, index) => {
                 if (!day) return <td key={`blank-${index}`} className="p-0.5" />
                 const status = dayStatus?.(day)
+                const isToday = day === today
+                const isSelected = day === value
                 return (
                   <td key={day} className="p-0.5">
                     <button
@@ -217,18 +239,25 @@ export function MonthCalendar({
                           ? `${formatLongDate(day)}, ${STATUS_LABELS[status]}`
                           : formatLongDate(day)
                       }
-                      aria-pressed={day === value}
+                      aria-pressed={isSelected}
                       aria-disabled={status && status !== 'available' ? true : undefined}
-                      aria-current={day === today ? 'date' : undefined}
+                      aria-current={isToday ? 'date' : undefined}
                       onClick={() => choose(day)}
                       onKeyDown={(event) => onKeyDown(event, day)}
                       className={classNames(
-                        'flex min-h-11 w-full items-center justify-center rounded-lg font-medium',
-                        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-                        dayStyle(day === value, day === today, status),
+                        'relative flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm transition-colors sm:h-12',
+                        'focus-ring',
+                        dayStyle(isSelected, status),
+                        isToday && !isSelected && 'ring-2 ring-brand ring-inset',
                       )}
                     >
                       {Number(day.slice(8))}
+                      {status === 'available' && !isSelected && (
+                        <span
+                          aria-hidden
+                          className="absolute bottom-1.5 size-1 rounded-full bg-success"
+                        />
+                      )}
                     </button>
                   </td>
                 )
@@ -243,21 +272,50 @@ export function MonthCalendar({
   )
 }
 
+const LEGEND: readonly {
+  readonly label: string
+  readonly sample: string
+  readonly mark?: 'dot' | 'strike'
+}[] = [
+  {
+    label: 'Disponible',
+    sample: 'border border-success-line bg-success-soft text-success-ink',
+    mark: 'dot',
+  },
+  {
+    label: 'Sin lugar',
+    sample: 'border border-danger-line bg-danger-soft text-danger-ink',
+    mark: 'strike',
+  },
+  { label: 'Sin servicio', sample: 'border border-line bg-surface text-ink-muted' },
+  { label: 'Hoy', sample: 'bg-surface text-ink ring-2 ring-brand ring-inset' },
+]
+
 function CalendarLegend() {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700" aria-label="Referencias">
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden className="size-3 rounded border border-emerald-600 bg-emerald-50" />
-        Disponible
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden className="size-3 rounded border border-red-300 bg-red-50" />
-        Sin lugar
-      </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden className="size-3 rounded border border-slate-200 bg-white" />
-        Sin servicio
-      </li>
+    <ul
+      className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-3 text-sm text-ink-muted"
+      aria-label="Referencias"
+    >
+      {LEGEND.map((item) => (
+        <li key={item.label} className="flex items-center gap-2">
+          <span
+            aria-hidden
+            className={classNames(
+              'relative flex size-8 items-center justify-center rounded-md text-xs font-semibold',
+              item.mark === 'dot' && 'pb-1',
+              item.sample,
+              item.mark === 'strike' && 'line-through',
+            )}
+          >
+            7
+            {item.mark === 'dot' && (
+              <span className="absolute bottom-1 size-1 rounded-full bg-success" />
+            )}
+          </span>
+          {item.label}
+        </li>
+      ))}
     </ul>
   )
 }

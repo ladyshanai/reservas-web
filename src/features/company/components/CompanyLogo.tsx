@@ -1,25 +1,40 @@
+import { classNames } from '../../../shared/ui/classNames'
 import { companyInitials } from '../companyMark'
 import { safeLogoUrl } from '../hooks/useBrandTheme'
 import type { PublicCompany } from '../types'
 
+type LogoSize = 'sm' | 'md'
+
 export interface CompanyLogoProps {
   readonly company: PublicCompany | undefined
+  readonly size?: LogoSize
+}
+
+const SIZE_CLASSES: Record<LogoSize, string> = {
+  sm: 'size-8 text-xs',
+  md: 'size-9 text-sm',
 }
 
 /** The company's own logo when it uploaded one; otherwise its initials in its colors. */
-export function CompanyLogo({ company }: CompanyLogoProps) {
+export function CompanyLogo({ company, size = 'md' }: CompanyLogoProps) {
   const logoUrl = safeLogoUrl(company?.logoUrl)
   if (logoUrl) {
-    return <img src={logoUrl} alt="" className="size-8 rounded object-contain" />
+    return (
+      <img
+        src={logoUrl}
+        alt=""
+        className={classNames('shrink-0 rounded-lg object-contain', SIZE_CLASSES[size])}
+      />
+    )
   }
   const initials = company ? companyInitials(company.name) : ''
-  if (!initials) {
-    return <span aria-hidden="true" className="size-3 rounded-full bg-brand-accent" />
-  }
   return (
     <span
       aria-hidden="true"
-      className="flex size-8 items-center justify-center rounded-lg bg-brand-accent text-sm font-extrabold text-brand"
+      className={classNames(
+        'flex shrink-0 items-center justify-center rounded-lg bg-brand-accent font-extrabold tracking-tight text-on-accent',
+        SIZE_CLASSES[size],
+      )}
     >
       {initials}
     </span>

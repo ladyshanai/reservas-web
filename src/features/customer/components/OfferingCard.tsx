@@ -1,8 +1,8 @@
-import { Link } from 'react-router'
+import { ArrowRight, CalendarDays, Info } from 'lucide-react'
 import { priceUnit } from '../../catalog'
 import type { PublicOffering } from '../../company'
 import { formatMoney } from '../../../shared/format/money'
-import { Card } from '../../../shared/ui'
+import { ButtonLink, Card } from '../../../shared/ui'
 import { summarizeSchedules } from '../scheduleSummary'
 import { serviceActionFor } from '../serviceActions'
 
@@ -27,34 +27,50 @@ export function OfferingCard({ offering }: OfferingCardProps) {
   const action = serviceActionFor(offering.code)
   const lines = summarizeSchedules(offering.schedules)
   const titleId = `offering-${offering.code}`
+  const Icon = action?.icon
   return (
-    <Card aria-labelledby={titleId} role="article" className="flex flex-col gap-3">
-      <div>
-        <h2 id={titleId} className="text-lg font-bold">
-          {offering.name}
-        </h2>
-        <p className="font-semibold text-brand">{priceText(offering)}</p>
+    <Card
+      aria-labelledby={titleId}
+      role="article"
+      padding="lg"
+      className="flex flex-col gap-4 transition-shadow hover:shadow-md"
+    >
+      <div className="flex items-start gap-3">
+        {Icon && (
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+            <Icon aria-hidden className="size-5" />
+          </span>
+        )}
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 id={titleId} className="text-lg font-semibold tracking-tight">
+            {offering.name}
+          </h2>
+          <p className="text-sm font-semibold text-brand">{priceText(offering)}</p>
+        </div>
       </div>
-      {offering.travelsWith && (
-        <p className="text-sm text-slate-600">Viaja en las salidas de {offering.travelsWith}.</p>
-      )}
       {lines.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
+        <ul className="flex flex-col gap-1.5 text-sm">
           {lines.map((line) => (
-            <li key={line.detail}>
-              <span className="first-letter:uppercase inline-block">{line.days}</span>
-              <span className="text-slate-600"> · {line.detail}</span>
+            <li key={line.detail} className="flex items-start gap-2">
+              <CalendarDays aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+              <span>
+                <span className="inline-block first-letter:uppercase">{line.days}</span>
+                <span className="text-ink-muted"> · {line.detail}</span>
+              </span>
             </li>
           ))}
         </ul>
       )}
+      {offering.travelsWith && (
+        <p className="flex items-start gap-2 text-sm text-ink-muted">
+          <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+          Viaja en las salidas de {offering.travelsWith}.
+        </p>
+      )}
       {action && (
-        <Link
-          to={action.path}
-          className="flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-        >
+        <ButtonLink to={action.path} fullWidth trailingIcon={ArrowRight} className="mt-auto">
           {action.label}
-        </Link>
+        </ButtonLink>
       )}
     </Card>
   )

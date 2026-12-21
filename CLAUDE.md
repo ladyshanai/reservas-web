@@ -22,6 +22,21 @@ Tests con Vitest, Testing Library y MSW.
   - `src/shared`: lo que usan dos o más features (`api`, `ui`, `format`, `forms`, `routing`, `booking`, `hooks`, `config`).
   - `src/test`: handlers de MSW y `renderApp`.
 - Las reglas del negocio (días, horarios, cupos, precios) vienen de la API, nunca fijas en el código.
+
+## Design System
+
+- Los tokens viven en `src/app/theme.css` (colores, tipografía, sombras, transiciones). **En los componentes se usan solo tokens** (`bg-surface`, `text-ink-muted`, `border-line`, `bg-brand`, `text-danger-ink`...). La paleta de Tailwind (`slate-*`, `red-*`...) está apagada a propósito: esas clases no existen.
+- Marca por empresa: `--color-brand`, `--color-brand-accent`, `--color-on-brand` y `--color-on-accent` los pisa `useBrandTheme` con los colores de la empresa (validados). Los tonos hover, active y soft se derivan del color de marca. Nunca poner colores de una empresa en el código.
+- Texto sobre fondos de marca: `text-on-brand` y `text-on-accent`, nunca `text-white` fijo.
+- Texto de estados: `*-ink` (`text-success-ink`, `text-warning-ink`, `text-danger-ink`). `success` y `warning` solos son para iconos y bordes (no llegan a 4.5:1 como texto). `text-ink-muted` no va sobre `bg-surface-muted`.
+- Foco visible con la utilidad `focus-ring` (o `focus-ring-inverse` sobre fondos oscuros).
+- Radios: controles `rounded-lg`, tarjetas `rounded-xl`, diálogos `rounded-2xl`. Sombras suaves (`shadow-xs`, `shadow-sm`; `shadow-lg` solo para menús y diálogos). Transiciones de 150 a 250 ms; `prefers-reduced-motion` las apaga en forma global.
+- Iconos: `lucide-react`. Tipografía: Inter, empaquetada con la app (`@fontsource-variable/inter`), sin servidores de fuentes externos.
+- Áreas táctiles de 44 × 44 px como mínimo (`min-h-11`).
+- Componentes base en `src/shared/ui` (exportados por `index.ts`): usarlos antes de escribir estilos sueltos. Botones: `Button` / `ButtonLink` / `buttonClasses` (variants primary, secondary, ghost, danger, danger-ghost; las acciones que destruyen algo van con `ConfirmButton`). Formularios: `TextField`, `TextAreaField`, `SelectField`, `CheckboxField`, `RadioGroupField` dentro de `FormSection` (`columns={2}` para campos pareados como Desde/Hasta); errores y ayudas debajo del campo. Contenido: `Card` + `CardHeader`, `PageHeader`, `PageContainer`, `DetailList`, `Badge` / `StatusBadge`, `Alert`, `EmptyState`, `Spinner`, `Skeleton`, `Modal`, `NavTabs`, `Stepper`, `Breadcrumbs`. Avisos de éxito en el panel: `useToast`.
+- Layouts: público en `src/app/layouts/PublicLayout` (y `AuthLayout` para el login); panel en `features/admin/components/shell` (sidebar fija desde `lg`, drawer en mobile con la página detrás `inert`). Las secciones del panel se agregan en `features/admin/navigation.ts` (menú y migas de pan salen de ahí). Las tarjetas de listas del panel usan `AdminCardLayout`.
+- Fechas: en pantalla `DD/MM/AAAA` (`formatShortDate`, `formatWeekdayDate`) o largas (`formatLongDate`); a la API siempre `YYYY-MM-DD`. Los inputs de fecha son nativos.
+- Accesibilidad (WCAG 2.2 AA): toda acción por teclado, un solo `h1` por página sin saltar niveles, estados que no dependan solo del color (icono, texto o forma), nombres accesibles que empiecen con el texto visible.
 - Nunca se suben `.env` ni secretos. Todo lo que tiene prefijo `VITE_` llega al navegador y es público.
 
 ## Configuración

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, formatLongDate, formatTime, parseIsoDate, toIsoDate } from './dates'
+import {
+  addDays,
+  formatLongDate,
+  formatShortDate,
+  formatTime,
+  formatWeekdayDate,
+  parseIsoDate,
+  toIsoDate,
+} from './dates'
 import { formatMoney } from './money'
 import { maskPhone, toNationalPhone } from './phone'
 
@@ -15,6 +23,11 @@ describe('dates', () => {
   it('formats dates and times in Spanish', () => {
     expect(formatLongDate('2026-12-14')).toBe('lunes 14 de diciembre')
     expect(formatTime('03:00:00')).toBe('03:00')
+  })
+
+  it('shows dates as DD/MM/YYYY', () => {
+    expect(formatShortDate('2026-01-05')).toBe('05/01/2026')
+    expect(formatWeekdayDate('2026-12-14')).toBe('lunes 14/12/2026')
   })
 })
 

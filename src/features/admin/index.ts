@@ -1,4 +1,4 @@
-export { AdminLayout } from './components/AdminLayout'
+export { AdminShell } from './components/shell/AdminShell'
 export { AdminExclusiveTripsPage } from './pages/AdminExclusiveTripsPage'
 export { AdminParcelsPage } from './pages/AdminParcelsPage'
 export { DoorToDoorPage } from './pages/DoorToDoorPage'

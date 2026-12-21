@@ -91,11 +91,21 @@ describe('door-to-door booking', () => {
       screen.getByRole('button', { name: 'martes 15 de diciembre, sin servicio' }),
     ).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('button', { name: 'lunes 14 de diciembre, disponible' })).toBeEnabled()
+    // Past days are told apart from coming days without service; today is marked.
+    expect(
+      screen.getByRole('button', { name: 'miércoles 9 de diciembre, fecha pasada' }),
+    ).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: /^jueves 10 de diciembre/ })).toHaveAttribute(
+      'aria-current',
+      'date',
+    )
     expect(screen.getByText('Sin lugar')).toBeInTheDocument()
 
     // Neither a full day nor a day without service opens the form.
     await user.click(full)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The booking starts on its first step.
+    expect(screen.getByRole('navigation', { name: 'Paso 1 de 4' })).toBeInTheDocument()
     // Only fixed-price offerings are bookable here, and with one there is nothing to choose.
     expect(screen.queryByRole('button', { name: 'Viaje exclusivo' })).not.toBeInTheDocument()
   })
