@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import type { BookingAccess } from '../../../shared/booking/types'
 import { normalizeBookingCode } from '../../../shared/format/bookingCode'
+import { PhoneField } from '../../../shared/forms/PhoneField'
 import { Alert, Button, TextField } from '../../../shared/ui'
 import { lookupSchema, type LookupFormValues } from '../schemas'
 
@@ -39,11 +40,7 @@ export function LookupForm({ initial, onSubmit, isLoading, error }: LookupFormPr
         error={errors.code?.message}
         {...register('code')}
       />
-      <TextField
-        label="Teléfono"
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
+      <PhoneField
         hint="El mismo que dejaste al reservar."
         error={errors.phone?.message}
         {...register('phone')}

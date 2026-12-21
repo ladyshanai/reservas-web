@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ContactChannel, NewCustomer } from '../booking/types'
+import { toNationalPhone } from '../format/phone'
 import { requiredText } from './fieldRules'
 
 // Same rules as the backend (CustomerRequest).
@@ -12,6 +13,19 @@ export function phoneField(message: string) {
   return z.string().trim().min(1, message).regex(PHONE_PATTERN, 'El teléfono no es válido')
 }
 
+/** Same message as the backend (ArgentinePhoneFormat). */
+export const INVALID_CUSTOMER_PHONE =
+  'Ingresá un celular de Argentina con código de área, sin 0 ni 15. Por ejemplo: 2475 408616.'
+
+/** The customer's mobile: Argentine, with area code. +54, 9, 0 and 15 are tolerated and dropped by the backend. */
+export function customerPhoneField(message: string) {
+  return z
+    .string()
+    .trim()
+    .min(1, message)
+    .refine((value) => toNationalPhone(value) !== null, INVALID_CUSTOMER_PHONE)
+}
+
 export const CONTACT_CHANNEL_LABELS: Record<ContactChannel, string> = {
   WHATSAPP: 'WhatsApp',
   SMS: 'SMS',
@@ -21,7 +35,7 @@ const CONTACT_CHANNELS = ['WHATSAPP', 'SMS'] as const satisfies readonly Contact
 
 export const customerSchema = z.object({
   name: requiredText('El nombre es obligatorio', 120),
-  phone: phoneField('El teléfono es obligatorio'),
+  phone: customerPhoneField('El teléfono es obligatorio'),
   email: z
     .string()
     .trim()

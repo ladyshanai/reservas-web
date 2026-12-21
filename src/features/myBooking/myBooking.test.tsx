@@ -95,6 +95,27 @@ describe('looking up a booking', () => {
     expect(sentBody).toEqual({ code: CODE, phone: '2474 55-1234' })
   })
 
+  it('explains how to write the phone, as when booking, and sends it as typed', async () => {
+    let sentBody: unknown
+    server.use(
+      csrfHandler,
+      lookupReturns(
+        () => doorToDoor(),
+        (body) => (sentBody = body),
+      ),
+    )
+    const user = userEvent.setup()
+    renderApp('/mi-reserva')
+
+    expect(await screen.findByLabelText('Teléfono')).toHaveAccessibleDescription(
+      /Celular con código de área, sin 0 ni 15.*El mismo que dejaste al reservar/,
+    )
+    await lookUp(user, CODE, '+54 9 2474 15 55-1234')
+
+    await screen.findByRole('article', { name: 'Puerta a puerta' })
+    expect(sentBody).toEqual({ code: CODE, phone: '+54 9 2474 15 55-1234' })
+  })
+
   it('shows the same message for a wrong code or phone, and asks again on retry', async () => {
     let attempts = 0
     server.use(

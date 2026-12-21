@@ -16,6 +16,7 @@ import {
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { Offering, OfferingRate, Slot } from '../catalog'
+import { INVALID_CUSTOMER_PHONE } from '../../shared/forms/customer'
 
 const doorToDoor: Offering = {
   id: 1,
@@ -306,8 +307,29 @@ describe('customer data', () => {
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
     expect(await screen.findByText('El nombre es obligatorio')).toBeInTheDocument()
-    expect(screen.getByText('El teléfono no es válido')).toBeInTheDocument()
+    expect(screen.getByText(INVALID_CUSTOMER_PHONE)).toBeInTheDocument()
     expect(screen.getByText('El email no es válido')).toBeInTheDocument()
+  })
+
+  it('rejects a phone without area code before sending it', async () => {
+    let sent = false
+    server.use(
+      http.post(`${PUBLIC}/bookings`, () => {
+        sent = true
+        return HttpResponse.json({})
+      }),
+      ...bookingFlowHandlers(),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    await openDay(user, 'lunes 14 de diciembre')
+    expect(screen.getByLabelText('Teléfono')).toHaveAccessibleDescription(/sin 0 ni 15/)
+    await user.type(screen.getByLabelText('Teléfono'), '15 408616')
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
+
+    expect(await screen.findByText(INVALID_CUSTOMER_PHONE)).toBeInTheDocument()
+    expect(sent).toBe(false)
   })
 
   it('shows the backend field errors of the customer under each field', async () => {
