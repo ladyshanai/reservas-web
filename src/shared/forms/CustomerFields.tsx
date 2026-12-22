@@ -1,5 +1,5 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
-import { RadioGroupField, TextField } from '../ui'
+import { FormSection, RadioGroupField, TextField } from '../ui'
 import { CONTACT_CHANNEL_LABELS, type CustomerFormValues } from './customer'
 import { PhoneField } from './PhoneField'
 
@@ -26,8 +26,7 @@ export function CustomerFields<T extends WithCustomer>({
   // Every form that uses this component has the same "customer" shape.
   const registerField = register as unknown as UseFormRegister<WithCustomer>
   return (
-    <fieldset className="flex min-w-0 flex-col gap-4">
-      <legend className="mb-1 text-sm font-semibold text-ink">Tus datos</legend>
+    <FormSection title="Tus datos">
       <TextField
         label="Nombre y apellido"
         autoComplete="name"
@@ -52,6 +51,6 @@ export function CustomerFields<T extends WithCustomer>({
         error={errors.customer?.email?.message}
         {...registerField('customer.email')}
       />
-    </fieldset>
+    </FormSection>
   )
 }

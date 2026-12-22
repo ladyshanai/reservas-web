@@ -85,6 +85,14 @@
   }
 }
 
+/* Focus inside the edge, for items in a scrolling strip (tabs) that would cut an outer outline. */
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -2px;
+  }
+}
+
 /* Focus on dark or brand-colored backgrounds (sidebar, colored header). */
 @utility focus-ring-inverse {
   &:focus-visible {

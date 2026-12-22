@@ -14,14 +14,24 @@ export const optionalFlightCode = z.union([
   z.string().trim().regex(FLIGHT_CODE_PATTERN, 'El código de vuelo no es válido'),
 ])
 
-const AMOUNT_PATTERN = /^\d{1,10}([.,]\d{1,2})?$/
+/** "15000", "15000.50" or "15000,50". */
+const PLAIN_AMOUNT = /^\d{1,10}([.,]\d{1,2})?$/
+/** As amounts are shown in Argentina: "15.000", "1.250.000,50". */
+const GROUPED_AMOUNT = /^[1-9]\d{0,2}(\.\d{3}){1,3}(,\d{1,2})?$/
+/** Up to 10 whole digits, as the backend stores them. */
+const AMOUNT_LIMIT = 1e10
 
-/** True for a positive amount with up to 2 decimals, written with "." or ",". */
+/** True for a positive amount with up to 2 decimals. */
 export function isValidAmount(value: string): boolean {
-  return AMOUNT_PATTERN.test(value.trim()) && parseAmount(value) > 0
+  const text = value.trim()
+  if (!PLAIN_AMOUNT.test(text) && !GROUPED_AMOUNT.test(text)) return false
+  const amount = parseAmount(text)
+  return amount > 0 && amount < AMOUNT_LIMIT
 }
 
-/** Accepts "15000", "15000.50" or "15000,50". */
+/** Reads any of the forms above: a dot followed by 3 digits separates thousands. */
 export function parseAmount(value: string): number {
-  return Number(value.trim().replace(',', '.'))
+  const text = value.trim()
+  const ungrouped = GROUPED_AMOUNT.test(text) ? text.replaceAll('.', '') : text
+  return Number(ungrouped.replace(',', '.'))
 }

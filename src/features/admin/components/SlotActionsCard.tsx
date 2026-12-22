@@ -5,6 +5,7 @@ import { useCancelSlot, useParcelIntake } from '../hooks/useAdmin'
 import type { AgendaSlot } from '../types'
 import { AdminCardLayout } from './AdminCardLayout'
 import { AffectedBookingsList } from './AffectedBookingsList'
+import { OccupancyBar } from './OccupancyBar'
 
 /** One departure of the day with the company's actions on it: stop taking parcels or cancel it. */
 export function SlotActionsCard({ item }: { readonly item: AgendaSlot }) {
@@ -19,13 +20,7 @@ export function SlotActionsCard({ item }: { readonly item: AgendaSlot }) {
       role="region"
       label={title}
       title={title}
-      status={
-        isCancelled ? (
-          <Badge tone="danger">Cancelada</Badge>
-        ) : (
-          <Badge>{`${slot.bookedSeats} de ${slot.capacity} lugares`}</Badge>
-        )
-      }
+      status={isCancelled ? <Badge tone="danger">Cancelada</Badge> : <OccupancyBar slot={slot} />}
       actions={
         !isCancelled && (
           <>

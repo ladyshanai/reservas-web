@@ -1,4 +1,4 @@
-import { formatLongDate } from '../../../shared/format/dates'
+import { formatWeekdayDate } from '../../../shared/format/dates'
 import { CalendarX2 } from 'lucide-react'
 import { Alert, EmptyState, Modal, Spinner } from '../../../shared/ui'
 import { useAgenda } from '../hooks/useAdmin'
@@ -17,7 +17,7 @@ export function DayDeparturesDialog({ date, isOpen, onClose }: DayDeparturesDial
   return (
     <Modal
       isOpen={isOpen}
-      title={`Salidas del ${formatLongDate(date)}`}
+      title={`Salidas del ${formatWeekdayDate(date)}`}
       description="Podés dejar de recibir paquetes en una salida o cancelarla."
       onClose={onClose}
     >
@@ -25,7 +25,7 @@ export function DayDeparturesDialog({ date, isOpen, onClose }: DayDeparturesDial
         {agenda.isPending && <Spinner label="Cargando salidas…" />}
         {agenda.isError && <Alert tone="error">{agenda.error.message}</Alert>}
         {agenda.data?.slots.length === 0 && (
-          <EmptyState icon={CalendarX2} title="No hay salidas este día." />
+          <EmptyState isCompact icon={CalendarX2} title="No hay salidas este día." />
         )}
         {agenda.data?.slots.map((item) => (
           <SlotActionsCard key={item.slot.id} item={item} />

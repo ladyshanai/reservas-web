@@ -60,7 +60,15 @@ export function SlotPicker({ slots, selectedSlotId, onSelect, renderDetails }: S
                         </span>
                       </span>
                       {renderDetails && (
-                        <span className="text-sm text-ink-muted">{renderDetails(slot)}</span>
+                        // The muted gray lacks contrast on the tinted background of the chosen one.
+                        <span
+                          className={classNames(
+                            'text-sm',
+                            isSelected ? 'text-ink' : 'text-ink-muted',
+                          )}
+                        >
+                          {renderDetails(slot)}
+                        </span>
                       )}
                     </span>
                     {isSelected && (

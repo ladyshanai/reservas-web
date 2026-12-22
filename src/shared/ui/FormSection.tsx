@@ -4,7 +4,7 @@ import { classNames } from './classNames'
 export interface FormSectionProps {
   readonly title?: string
   readonly description?: string
-  /** Two columns from sm up (e.g. "Desde" and "Hasta" side by side); one on phones. */
+  /** Two columns where the form is wide enough, whatever the screen (e.g. "Desde" and "Hasta" side by side); one on phones. */
   readonly columns?: 1 | 2
   readonly children: ReactNode
 }
@@ -21,7 +21,11 @@ export function FormSection({ title, description, columns = 1, children }: FormS
           {description && <span className="text-sm text-ink-muted">{description}</span>}
         </legend>
       )}
-      <div className={classNames('grid gap-4', columns === 2 && 'sm:grid-cols-2')}>{children}</div>
+      <div className="@container">
+        <div className={classNames('grid gap-4', columns === 2 && '@md:grid-cols-2')}>
+          {children}
+        </div>
+      </div>
     </fieldset>
   )
 }

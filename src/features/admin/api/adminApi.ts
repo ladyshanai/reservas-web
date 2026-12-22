@@ -1,20 +1,20 @@
 import { apiRequest } from '../../../shared/api'
 import type { BookingStatus } from '../../../shared/booking/bookingStatus'
+import type { DateRange } from '../../../shared/booking/calendar'
 import type {
   AdminExclusiveTrip,
   AdminParcel,
   AdminParcelStatus,
   AdminTripStatus,
   Agenda,
+  BookedDay,
   DoorToDoorBooking,
+  ParcelPage,
+  ParcelSearch,
   SlotCancellation,
 } from '../types'
 
 const BASE = '/admin'
-
-function statusQuery(status: BookingStatus | null): string {
-  return status ? `?${new URLSearchParams({ status })}` : ''
-}
 
 // ---------------------------------------------------------------- door to door and departures
 
@@ -27,6 +27,12 @@ export function getDoorToDoorBookings(
   const query = new URLSearchParams({ date })
   if (status) query.set('status', status)
   return apiRequest<DoorToDoorBooking[]>(`${BASE}/door-to-door-bookings?${query}`, { signal })
+}
+
+/** Days with bookings between two dates, both included; past days too. */
+export function getBookedDays({ from, to }: DateRange, signal?: AbortSignal): Promise<BookedDay[]> {
+  const query = new URLSearchParams({ from, to })
+  return apiRequest<BookedDay[]>(`${BASE}/door-to-door-bookings/days?${query}`, { signal })
 }
 
 export function getAgenda(date: string, signal?: AbortSignal): Promise<Agenda> {
@@ -51,11 +57,13 @@ export function cancelSlot(slotId: number): Promise<SlotCancellation> {
 
 // ---------------------------------------------------------------- parcels
 
-export function getAdminParcels(
-  status: BookingStatus | null,
-  signal?: AbortSignal,
-): Promise<AdminParcel[]> {
-  return apiRequest<AdminParcel[]>(`${BASE}/parcels${statusQuery(status)}`, { signal })
+/** POST although it only reads: names and phones go in the body, never in the URL. */
+export function searchParcels(search: ParcelSearch, signal?: AbortSignal): Promise<ParcelPage> {
+  return apiRequest<ParcelPage>(`${BASE}/parcel-searches`, {
+    method: 'POST',
+    body: search,
+    signal,
+  })
 }
 
 export function quoteParcel(parcelId: number, price: number): Promise<AdminParcel> {
@@ -77,13 +85,9 @@ export function changeParcelStatus(
 
 // ---------------------------------------------------------------- exclusive trips
 
-export function getAdminExclusiveTrips(
-  status: BookingStatus | null,
-  signal?: AbortSignal,
-): Promise<AdminExclusiveTrip[]> {
-  return apiRequest<AdminExclusiveTrip[]>(`${BASE}/exclusive-trips${statusQuery(status)}`, {
-    signal,
-  })
+/** Every trip, in any status: the page counts and filters them. */
+export function getAdminExclusiveTrips(signal?: AbortSignal): Promise<AdminExclusiveTrip[]> {
+  return apiRequest<AdminExclusiveTrip[]>(`${BASE}/exclusive-trips`, { signal })
 }
 
 export function changeExclusiveTripStatus(

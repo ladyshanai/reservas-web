@@ -33,6 +33,7 @@ const asAdmin = [
   loggedInAs(admin),
   csrfHandler,
   http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor, exclusive])),
+  http.get(`${API}/admin/blocked-periods/affected-bookings`, () => HttpResponse.json([])),
 ]
 
 const affectedAna = {
@@ -75,14 +76,22 @@ describe('blocked days', () => {
     expect(await screen.findByText('No hay días bloqueados')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/configuracion/bloqueos')
 
-    await user.type(screen.getByLabelText('Desde'), '2099-01-05')
-    await user.type(screen.getByLabelText('Hasta'), '2099-01-05')
+    await user.type(screen.getByLabelText('Desde'), '05/01/2099')
+    await user.type(screen.getByLabelText('Hasta'), '05/01/2099')
     await user.type(screen.getByLabelText('Motivo'), 'Feriado')
     await user.selectOptions(screen.getByLabelText('¿Qué se bloquea?'), 'Solo Puerta a puerta')
     await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
 
+    // Nothing is sent until the summary is confirmed.
+    const dialog = await screen.findByRole('dialog', { name: '¿Bloquear estos días?' })
+    expect(within(dialog).getByText('Solo Puerta a puerta · Feriado')).toBeInTheDocument()
+    expect(within(dialog).getByText(/Los demás servicios siguen igual/)).toBeInTheDocument()
+    expect(sentBody).toBeUndefined()
+    expect(await within(dialog).findByText('No hay reservas activas en esas fechas.')).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'Sí, bloquear' }))
+
     const blocked = (await screen.findByText('Feriado')).closest('li')!
-    expect(within(blocked).getByText('Puerta a puerta')).toBeInTheDocument()
+    expect(within(blocked).getByText('Solo Puerta a puerta')).toBeInTheDocument()
     // Dates are shown as DD/MM/YYYY (the API keeps YYYY-MM-DD), in the list and in the toast.
     const toasts = screen.getByRole('region', { name: 'Notificaciones' })
     expect(within(toasts).getByText('Días bloqueados')).toBeInTheDocument()
@@ -104,15 +113,73 @@ describe('blocked days', () => {
     const user = userEvent.setup()
     renderApp('/admin/configuracion/bloqueos')
 
-    await user.type(await screen.findByLabelText('Desde'), '2000-01-01')
-    await user.type(screen.getByLabelText('Hasta'), '1999-01-01')
+    await user.type(await screen.findByLabelText('Desde'), '01/01/2000')
+    await user.type(screen.getByLabelText('Hasta'), '01/01/1999')
     await user.type(screen.getByLabelText('Motivo'), 'x')
     await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
 
     expect(await screen.findAllByText('No se pueden usar fechas pasadas')).toHaveLength(2)
   })
 
-  it('lists the bookings that stop the block', async () => {
+  it('rejects a day that does not exist', async () => {
+    server.use(
+      http.get(`${API}/admin/blocked-periods`, () => HttpResponse.json([])),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/bloqueos')
+
+    await user.type(await screen.findByLabelText('Desde'), '31/02/2099')
+    await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
+
+    expect(await screen.findByText(/^Escribí una fecha válida/)).toBeInTheDocument()
+    expect(screen.getByText('Indicá la fecha de fin')).toBeInTheDocument()
+  })
+
+  it('shows the bookings in the way before blocking, and does not offer to go on', async () => {
+    let asked = ''
+    server.use(
+      http.get(`${API}/admin/blocked-periods`, () => HttpResponse.json([])),
+      http.get(`${API}/admin/blocked-periods/affected-bookings`, ({ request }) => {
+        asked = new URL(request.url).search
+        return HttpResponse.json([affectedAna])
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/bloqueos')
+
+    await user.type(await screen.findByLabelText('Desde'), '05/01/2099')
+    await user.type(screen.getByLabelText('Hasta'), '05/01/2099')
+    await user.type(screen.getByLabelText('Motivo'), 'Feriado')
+    await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Hay 1 reserva activa en esas fechas')).toBeVisible()
+    expect(within(dialog).getByRole('link', { name: '2474 111222' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Sí, bloquear' })).not.toBeInTheDocument()
+    expect(asked).toBe('?startDate=2099-01-05&endDate=2099-01-05')
+  })
+
+  it('still lets the backend decide when the bookings cannot be checked', async () => {
+    server.use(
+      http.get(`${API}/admin/blocked-periods`, () => HttpResponse.json([])),
+      http.get(`${API}/admin/blocked-periods/affected-bookings`, () => problem(500, 'Error')),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/bloqueos')
+
+    await user.type(await screen.findByLabelText('Desde'), '05/01/2099')
+    await user.type(screen.getByLabelText('Hasta'), '05/01/2099')
+    await user.type(screen.getByLabelText('Motivo'), 'Feriado')
+    await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
+
+    expect(await screen.findByText(/No pudimos revisar/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sí, bloquear' })).toBeEnabled()
+  })
+
+  it('lists the bookings that arrive while the block is being confirmed', async () => {
     server.use(
       http.get(`${API}/admin/blocked-periods`, () => HttpResponse.json([])),
       http.post(`${API}/admin/blocked-periods`, () =>
@@ -131,12 +198,19 @@ describe('blocked days', () => {
     const user = userEvent.setup()
     renderApp('/admin/configuracion/bloqueos')
 
-    await user.type(await screen.findByLabelText('Desde'), '2099-01-05')
-    await user.type(screen.getByLabelText('Hasta'), '2099-01-05')
+    await user.type(await screen.findByLabelText('Desde'), '05/01/2099')
+    await user.type(screen.getByLabelText('Hasta'), '05/01/2099')
     await user.type(screen.getByLabelText('Motivo'), 'Feriado')
     await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
+    expect(
+      await screen.findByText('No se va a poder reservar ningún servicio en esas fechas.'),
+    ).toBeInTheDocument()
+    await screen.findByText('No hay reservas activas en esas fechas.')
+    await user.click(screen.getByRole('button', { name: 'Sí, bloquear' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Hay reservas activas')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Feriado')
     expect(screen.getByRole('link', { name: '2474 111222' })).toBeInTheDocument()
     expect(screen.getByText('66VW XYZ2')).toBeInTheDocument()
   })
@@ -164,17 +238,21 @@ describe('rates', () => {
     const user = userEvent.setup()
     renderApp('/admin/configuracion/tarifas')
 
-    expect(await screen.findByText(/30\.000 \(vigente\)/)).toBeInTheDocument()
-    expect(screen.getByText(/35\.000 \(próximo\)/)).toBeInTheDocument()
+    const price = await screen.findByRole('region', { name: 'Precio' })
+    expect(within(price).getByText(/30\.000/)).toBeInTheDocument()
+    expect(within(price).getByText('Vigente').nextSibling).toHaveTextContent('Desde el 01/01/2020')
+    expect(within(price).getByText('Próximos precios').nextSibling).toHaveTextContent(
+      /^Desde el 01\/03\/2099\$\s35\.000$/,
+    )
 
-    await user.type(screen.getByLabelText('Precio por lugar'), '40000,50')
+    await user.type(screen.getByLabelText('Precio por lugar'), '40.000,50')
     await user.clear(screen.getByLabelText('Vale desde'))
-    await user.type(screen.getByLabelText('Vale desde'), '2099-06-01')
+    await user.type(screen.getByLabelText('Vale desde'), '01/06/2099')
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
 
-    expect(await screen.findByText('Precio cargado.')).toBeInTheDocument()
+    expect(await screen.findByText('Precio cargado')).toBeInTheDocument()
     expect(sentBody).toEqual({ variant: 'STANDARD', amount: 40000.5, validFrom: '2099-06-01' })
-    expect(await screen.findByText(/40\.000,5/)).toBeInTheDocument()
+    expect(await within(price).findByText(/40\.000,50/)).toBeInTheDocument()
   })
 
   it('switches between services: price per trip for the exclusive one', async () => {
@@ -197,7 +275,7 @@ describe('rates', () => {
     )
     await user.click(within(services).getByRole('button', { name: 'Viaje exclusivo' }))
 
-    expect(await screen.findByText(/90\.000 \(vigente\)/)).toBeInTheDocument()
+    expect(await screen.findByText(/90\.000/)).toBeInTheDocument()
     expect(screen.getByLabelText('Precio por viaje')).toBeInTheDocument()
   })
 
@@ -223,16 +301,16 @@ describe('rates', () => {
     renderApp('/admin/configuracion/tarifas')
 
     const small = await screen.findByRole('region', { name: 'Chico' })
-    expect(within(small).getByText(/3\.000 \(vigente\)/)).toBeInTheDocument()
+    expect(within(small).getByText(/3\.000/)).toBeInTheDocument()
     expect(
-      within(screen.getByRole('region', { name: 'Grande' })).getByText('Sin precio cargado.'),
+      within(screen.getByRole('region', { name: 'Grande' })).getByText('Sin precio vigente'),
     ).toBeInTheDocument()
     expect(screen.getByText(/cada pedido lo seguís cotizando vos/)).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Tamaño'), 'LARGE')
     await user.type(screen.getByLabelText('Precio base'), '9000')
     await user.clear(screen.getByLabelText('Vale desde'))
-    await user.type(screen.getByLabelText('Vale desde'), '2099-01-01')
+    await user.type(screen.getByLabelText('Vale desde'), '01/01/2099')
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
 
     await waitFor(() =>
@@ -268,7 +346,7 @@ describe('schedules', () => {
     renderApp('/admin/configuracion/horarios')
 
     const item = await screen.findByRole('listitem', {
-      name: 'Lunes: 03:00 · Rojas a Capital · cupo 4',
+      name: 'Lunes: 03:00 · Rojas a Capital · Cupo 4',
     })
     await user.click(within(item).getByRole('button', { name: 'Editar' }))
     const time = within(item).getByLabelText('Hora de salida')
@@ -335,7 +413,7 @@ describe('schedules', () => {
     const user = userEvent.setup()
     renderApp('/admin/configuracion/horarios')
 
-    await user.selectOptions(await screen.findByLabelText('Servicio'), 'Viaje exclusivo')
+    await user.click(await screen.findByRole('button', { name: 'Viaje exclusivo' }))
     expect(await screen.findByText('Este servicio no tiene horarios cargados.')).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Día'), 'Martes')

@@ -1,10 +1,11 @@
-import { useState } from 'react'
-import type { BookingStatus } from '../../../shared/booking/bookingStatus'
 import { Car } from 'lucide-react'
-import { Alert, Card, EmptyState, PageHeader, Spinner } from '../../../shared/ui'
+import type { BookingStatus } from '../../../shared/booking/bookingStatus'
+import { filterBookings } from '../bookingResults'
 import { AdminExclusiveTripCard } from '../components/AdminExclusiveTripCard'
-import { StatusFilter } from '../components/StatusFilter'
+import { BookingListPage } from '../components/BookingListPage'
 import { useAdminExclusiveTrips } from '../hooks/useAdmin'
+import { useBookingFilters } from '../hooks/useBookingFilters'
+import type { AdminExclusiveTrip } from '../types'
 
 const STATUSES: readonly BookingStatus[] = [
   'PENDING_PAYMENT',
@@ -13,36 +14,38 @@ const STATUSES: readonly BookingStatus[] = [
   'CANCELLED',
   'EXPIRED',
 ]
+/** From when trips were quoted, before fixed prices. */
+const OLD_STATUSES: readonly BookingStatus[] = ['REQUESTED', 'QUOTED', 'REJECTED']
+
+const bookingOf = ({ customer, trip }: AdminExclusiveTrip) => ({ ...trip, customer })
 
 export function AdminExclusiveTripsPage() {
-  const [status, setStatus] = useState<BookingStatus | null>('CONFIRMED')
-  const trips = useAdminExclusiveTrips(status)
+  const trips = useAdminExclusiveTrips()
+  const filters = useBookingFilters([...STATUSES, ...OLD_STATUSES], 'CONFIRMED')
+  // Their tab shows up when there is one, even if the search leaves it out.
+  const shownOldStatuses = OLD_STATUSES.filter(
+    (old) => old === filters.status || trips.data?.some(({ trip }) => trip.status === old),
+  )
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Viajes exclusivos"
-        description="Viajes contratados solo para un cliente."
-        actions={<StatusFilter statuses={STATUSES} value={status} onChange={setStatus} />}
-      />
-      {trips.isPending && <Spinner label="Cargando viajes…" />}
-      {trips.isError && <Alert tone="error">{trips.error.message}</Alert>}
-      {trips.data?.length === 0 && (
-        <Card>
-          <EmptyState
-            icon={Car}
-            title="No hay viajes exclusivos."
-            description="Probá con otro estado en el filtro."
-          />
-        </Card>
-      )}
-      {trips.data && trips.data.length > 0 && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-          {trips.data.map((item) => (
+    <BookingListPage
+      title="Viajes exclusivos"
+      description="Viajes contratados solo para un cliente."
+      icon={Car}
+      loadingLabel="Cargando viajes…"
+      emptyTitle="No hay viajes exclusivos."
+      statuses={[...STATUSES, ...shownOldStatuses]}
+      filters={filters}
+      results={trips.data && filterBookings(trips.data, bookingOf, filters)}
+      error={trips.error}
+    >
+      {(items) => (
+        <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          {items.map((item) => (
             <AdminExclusiveTripCard key={item.trip.id} item={item} />
           ))}
         </div>
       )}
-    </div>
+    </BookingListPage>
   )
 }

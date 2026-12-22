@@ -1,5 +1,7 @@
 import { apiRequest } from '../../../../shared/api'
+import type { AffectedBooking } from '../../types'
 import type {
+  BlockedDays,
   BlockedPeriod,
   DayOfWeek,
   NewBlockedPeriod,
@@ -16,6 +18,18 @@ const BASE = '/admin'
 /** Current and future blocks. */
 export function getBlockedPeriods(signal?: AbortSignal): Promise<BlockedPeriod[]> {
   return apiRequest<BlockedPeriod[]>(`${BASE}/blocked-periods`, { signal })
+}
+
+/** Bookings that must be cancelled before blocking those days. Changes nothing. */
+export function getBookingsInTheWay(
+  { startDate, endDate, offeringId }: BlockedDays,
+  signal?: AbortSignal,
+): Promise<AffectedBooking[]> {
+  const query = new URLSearchParams({ startDate, endDate })
+  if (offeringId !== undefined) query.set('offeringId', String(offeringId))
+  return apiRequest<AffectedBooking[]>(`${BASE}/blocked-periods/affected-bookings?${query}`, {
+    signal,
+  })
 }
 
 export function createBlockedPeriod(period: NewBlockedPeriod): Promise<BlockedPeriod> {

@@ -37,7 +37,7 @@ export function AdminCardLayout({
           {children}
         </div>
         {actions && (
-          <div className="flex flex-col gap-3 border-t border-line bg-canvas px-4 py-4 sm:px-5">
+          <div className="flex flex-col gap-3 rounded-b-xl border-t border-line bg-canvas px-4 py-3 sm:px-5">
             {actions}
           </div>
         )}

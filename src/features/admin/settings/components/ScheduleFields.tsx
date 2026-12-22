@@ -1,5 +1,5 @@
 import type { FieldErrors, UseFormRegisterReturn } from 'react-hook-form'
-import { TextField } from '../../../../shared/ui'
+import { TextField, TimeField } from '../../../../shared/ui'
 import type { ScheduleFormValues } from '../schemas'
 
 export interface ScheduleFieldsProps {
@@ -12,9 +12,8 @@ export interface ScheduleFieldsProps {
 export function ScheduleFields({ fields, errors }: ScheduleFieldsProps) {
   return (
     <>
-      <TextField
+      <TimeField
         label="Hora de salida"
-        type="time"
         hint="Dejala vacía si la hora se acuerda en cada viaje (exclusivo)."
         error={errors.departureTime?.message}
         {...fields.departureTime}

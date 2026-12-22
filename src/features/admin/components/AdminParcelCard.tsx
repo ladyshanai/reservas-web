@@ -1,94 +1,66 @@
-import { Banknote, CalendarDays, FileText, MapPin, Tag } from 'lucide-react'
+import { Banknote, CalendarDays, FileText, MapPin, Package, Tag } from 'lucide-react'
 import { StatusBadge } from '../../../shared/booking/StatusBadge'
 import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Button, ConfirmButton, DetailList } from '../../../shared/ui'
-import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, useParcelBasePrices } from '../../parcels'
-import { useChangeParcelStatus } from '../hooks/useAdmin'
+import { DetailList } from '../../../shared/ui'
+import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../../parcels'
+import { isQuotable, nextParcelStep } from '../parcelSteps'
 import type { AdminParcel } from '../types'
 import { AdminCardLayout } from './AdminCardLayout'
 import { BookingCode } from './BookingCode'
-import { CustomerContact } from './CustomerContact'
+import { ContactLinks } from './ContactLinks'
+import { ParcelContacts } from './ParcelContacts'
 import { ParcelPhotos } from './ParcelPhotos'
-import { ParcelQuoteForm } from './ParcelQuoteForm'
+import { ParcelQuotePanel } from './ParcelQuotePanel'
+import { ParcelStepButton } from './ParcelStepButton'
 
+/** A parcel on phones and tablets; from xl up the page shows ParcelTable. */
 export function AdminParcelCard({ item }: { readonly item: AdminParcel }) {
   const { parcel, customer } = item
-  const changeStatus = useChangeParcelStatus(parcel.id)
-  const basePrice = useParcelBasePrices().priceOn(parcel.date, parcel.size)
-  const isPendingQuote = parcel.status === 'REQUESTED' || parcel.status === 'QUOTED'
-  const hasActions =
-    isPendingQuote || parcel.status === 'CONFIRMED' || parcel.status === 'PICKED_UP'
 
   return (
     <AdminCardLayout
       label={`${PARCEL_TYPE_LABELS[parcel.type]} de ${customer.name}`}
-      title={`${PARCEL_TYPE_LABELS[parcel.type]} (${PARCEL_SIZE_LABELS[parcel.size]})`}
+      title={customer.name}
       headingLevel="h2"
       status={<StatusBadge status={parcel.status} />}
       actions={
-        hasActions && (
-          <>
-            {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
-            {isPendingQuote && (
-              <>
-                <ParcelQuoteForm
-                  key={basePrice}
-                  parcelId={parcel.id}
-                  currentPrice={parcel.quotedPrice}
-                  basePrice={basePrice}
-                />
-                <div className="flex sm:justify-end">
-                  <ConfirmButton
-                    label="Rechazar pedido"
-                    question="¿Seguro que querés rechazar este pedido?"
-                    confirmLabel="Sí, rechazar"
-                    variant="danger-ghost"
-                    isLoading={changeStatus.isPending}
-                    onConfirm={() => changeStatus.mutate('REJECTED')}
-                  />
-                </div>
-              </>
-            )}
-            {parcel.status === 'CONFIRMED' && (
-              <div className="flex sm:justify-end">
-                <Button
-                  isLoading={changeStatus.isPending}
-                  onClick={() => changeStatus.mutate('PICKED_UP')}
-                >
-                  Marcar retirado
-                </Button>
-              </div>
-            )}
-            {parcel.status === 'PICKED_UP' && (
-              <div className="flex sm:justify-end">
-                <Button
-                  isLoading={changeStatus.isPending}
-                  onClick={() => changeStatus.mutate('COMPLETED')}
-                >
-                  Marcar entregado
-                </Button>
-              </div>
-            )}
-          </>
+        isQuotable(parcel.status) ? (
+          <ParcelQuotePanel parcel={parcel} />
+        ) : (
+          nextParcelStep(parcel.status) && <ParcelStepButton parcel={parcel} />
         )
       }
     >
-      <CustomerContact customer={customer} />
-      <BookingCode code={parcel.bookingCode} />
+      <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <ContactLinks customer={customer} />
+        <BookingCode code={parcel.bookingCode} />
+      </div>
       <DetailList
         items={[
+          parcel.quotedPrice !== null && {
+            icon: Tag,
+            label: 'Precio',
+            value: (
+              <span className="text-base font-semibold">{formatMoney(parcel.quotedPrice)}</span>
+            ),
+          },
+          {
+            icon: Package,
+            label: 'Paquete',
+            value: `${PARCEL_TYPE_LABELS[parcel.type]} · ${PARCEL_SIZE_LABELS[parcel.size]}`,
+          },
           {
             icon: CalendarDays,
             label: 'Salida',
             value: `${formatWeekdayDate(parcel.date)}, ${formatTime(parcel.departureTime)} · ${parcel.route}`,
           },
-          { icon: FileText, label: 'Descripción', value: parcel.description },
           {
             icon: MapPin,
             label: 'Recorrido',
             value: `${parcel.originAddress} → ${parcel.destinationAddress}`,
           },
+          { icon: FileText, label: 'Descripción', value: parcel.description },
           parcel.cashEnvelope &&
             parcel.declaredAmount !== null && {
               icon: Banknote,
@@ -99,22 +71,10 @@ export function AdminParcelCard({ item }: { readonly item: AdminParcel }) {
                 </span>
               ),
             },
-          parcel.quotedPrice !== null && {
-            icon: Tag,
-            label: 'Precio',
-            value: <span className="font-semibold">Precio: {formatMoney(parcel.quotedPrice)}</span>,
-          },
         ]}
       />
-      <div className="flex flex-col gap-1 border-t border-line pt-3">
-        <CustomerContact
-          label="Entrega"
-          customer={{ name: parcel.senderName, phone: parcel.senderPhone }}
-        />
-        <CustomerContact
-          label="Recibe"
-          customer={{ name: parcel.recipientName, phone: parcel.recipientPhone }}
-        />
+      <div className="border-t border-line pt-3">
+        <ParcelContacts parcel={parcel} />
       </div>
       <ParcelPhotos parcelId={parcel.id} photoIds={parcel.photoIds} />
     </AdminCardLayout>

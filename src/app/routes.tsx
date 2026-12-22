@@ -28,6 +28,7 @@ import {
 import { NEW_PARCEL_PATH, NewParcelPage } from '../features/parcels'
 import { PAYMENT_RESULT_PATH, PaymentResultPage } from '../features/payments'
 import { LandingPage } from '../features/customer/LandingPage'
+import { ErrorPage } from './ErrorPage'
 import { AuthLayout } from './layouts/AuthLayout'
 import { PublicLayout } from './layouts/PublicLayout'
 import { RootLayout } from './RootLayout'
@@ -35,18 +36,29 @@ import { RootLayout } from './RootLayout'
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
+    // Last resort: a layout broke. Below, each area catches its pages and keeps its navigation.
+    errorElement: (
+      <main className="flex min-h-dvh items-center px-4">
+        <ErrorPage homePath="/" />
+      </main>
+    ),
     children: [
       // Public layer: anyone books and looks up a booking, without an account.
       {
         element: <PublicLayout />,
         children: [
-          { path: '/', element: <LandingPage /> },
-          { path: NEW_BOOKING_PATH, element: <NewBookingPage /> },
-          { path: NEW_PARCEL_PATH, element: <NewParcelPage /> },
-          { path: NEW_EXCLUSIVE_TRIP_PATH, element: <NewExclusiveTripPage /> },
-          { path: BOOKING_CONFIRMED_PATH, element: <BookingConfirmationPage /> },
-          { path: PAYMENT_RESULT_PATH, element: <PaymentResultPage /> },
-          { path: MY_BOOKING_PATH, element: <MyBookingPage /> },
+          {
+            errorElement: <ErrorPage homePath="/" />,
+            children: [
+              { path: '/', element: <LandingPage /> },
+              { path: NEW_BOOKING_PATH, element: <NewBookingPage /> },
+              { path: NEW_PARCEL_PATH, element: <NewParcelPage /> },
+              { path: NEW_EXCLUSIVE_TRIP_PATH, element: <NewExclusiveTripPage /> },
+              { path: BOOKING_CONFIRMED_PATH, element: <BookingConfirmationPage /> },
+              { path: PAYMENT_RESULT_PATH, element: <PaymentResultPage /> },
+              { path: MY_BOOKING_PATH, element: <MyBookingPage /> },
+            ],
+          },
         ],
       },
       // Admin layer: only the company, with its login.
@@ -70,17 +82,22 @@ export const routes: RouteObject[] = [
           </RequireAuth>
         ),
         children: [
-          { path: ADMIN_PATH, element: <DoorToDoorPage /> },
-          { path: ADMIN_PARCELS_PATH, element: <AdminParcelsPage /> },
-          { path: ADMIN_EXCLUSIVE_TRIPS_PATH, element: <AdminExclusiveTripsPage /> },
           {
-            path: SETTINGS_PATH,
-            element: <SettingsLayout />,
+            errorElement: <ErrorPage homePath={ADMIN_PATH} />,
             children: [
-              { index: true, element: <Navigate to={BLOCKED_PERIODS_PATH} replace /> },
-              { path: BLOCKED_PERIODS_PATH, element: <BlockedPeriodsTab /> },
-              { path: RATES_PATH, element: <RatesTab /> },
-              { path: SCHEDULES_PATH, element: <SchedulesTab /> },
+              { path: ADMIN_PATH, element: <DoorToDoorPage /> },
+              { path: ADMIN_PARCELS_PATH, element: <AdminParcelsPage /> },
+              { path: ADMIN_EXCLUSIVE_TRIPS_PATH, element: <AdminExclusiveTripsPage /> },
+              {
+                path: SETTINGS_PATH,
+                element: <SettingsLayout />,
+                children: [
+                  { index: true, element: <Navigate to={BLOCKED_PERIODS_PATH} replace /> },
+                  { path: BLOCKED_PERIODS_PATH, element: <BlockedPeriodsTab /> },
+                  { path: RATES_PATH, element: <RatesTab /> },
+                  { path: SCHEDULES_PATH, element: <SchedulesTab /> },
+                ],
+              },
             ],
           },
         ],

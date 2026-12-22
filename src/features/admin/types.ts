@@ -2,6 +2,7 @@ import type { BookingStatus } from '../../shared/booking/bookingStatus'
 import type { CustomerContact } from '../../shared/booking/types'
 import type { ExclusiveTrip } from '../exclusiveTrips'
 import type { Parcel } from '../parcels'
+import type { BookingResults } from './bookingResults'
 
 export type SlotStatus = 'ACTIVE' | 'CANCELLED'
 
@@ -18,6 +19,28 @@ export interface AdminSlot {
 export interface AdminParcel {
   readonly customer: CustomerContact
   readonly parcel: Parcel
+}
+
+export interface ParcelSearch {
+  /** Customer, phone or booking code; empty for every parcel. */
+  readonly text: string
+  /** null for any status. */
+  readonly status: BookingStatus | null
+  /** Starts at 0. */
+  readonly page: number
+  readonly size: number
+}
+
+/** One page of parcels; `page` is the last one when the requested page no longer exists. */
+export interface ParcelPage extends BookingResults<AdminParcel> {
+  readonly page: number
+  readonly size: number
+}
+
+/** A day with door-to-door bookings (cancelled and expired ones do not count). */
+export interface BookedDay {
+  readonly date: string
+  readonly bookings: number
 }
 
 export interface AdminExclusiveTrip {
@@ -40,10 +63,17 @@ export interface DoorToDoorBooking {
   readonly flightCode: string | null
 }
 
+/** A passenger booking of a departure (cancelled and expired ones are not sent). */
+export interface AgendaPassenger {
+  readonly bookingId: number
+  readonly status: BookingStatus
+}
+
 /** A departure of the day and whether it still takes parcels (only what the panel uses). */
 export interface AgendaSlot {
   readonly slot: AdminSlot
   readonly offeringName: string
+  readonly passengers: readonly AgendaPassenger[]
   /** The company no longer takes new parcels on this departure. */
   readonly parcelsClosed: boolean
 }

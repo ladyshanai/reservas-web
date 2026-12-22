@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { classNames } from '../../../../shared/ui/classNames'
 import { SkipLink } from '../../../../shared/ui/SkipLink'
 import { AdminSidebar } from './AdminSidebar'
 import { AdminTopbar } from './AdminTopbar'
+import { useSidebarCollapsed } from './useSidebarCollapsed'
 
 const MAIN_ID = 'contenido'
 
 /**
- * Company panel: fixed sidebar on desktop, drawer on mobile (Escape, the backdrop or a link close
+ * Company panel: fixed sidebar on desktop (it can shrink to icons), drawer on mobile (Escape, the backdrop or a link close
  * it; the page behind is inert meanwhile), top bar and the section below.
  */
 export function AdminShell() {
@@ -16,6 +18,7 @@ export function AdminShell() {
   // The drawer belongs to the page it was opened on: moving to another section closes it.
   const [openOn, setOpenOn] = useState<string | null>(null)
   const isOpen = openOn === pathname
+  const { isCollapsed, toggle } = useSidebarCollapsed()
   const sidebarRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
@@ -45,6 +48,8 @@ export function AdminShell() {
         id={sidebarId}
         ref={sidebarRef}
         isOpen={isOpen}
+        isCollapsed={isCollapsed}
+        onToggleCollapsed={toggle}
         onClose={() => setOpenOn(null)}
       />
       {isOpen && (
@@ -54,7 +59,10 @@ export function AdminShell() {
           className="fixed inset-0 z-30 bg-overlay lg:hidden"
         />
       )}
-      <div inert={isOpen} className="flex min-h-dvh flex-col lg:pl-72">
+      <div
+        inert={isOpen}
+        className={classNames('flex min-h-dvh flex-col', isCollapsed ? 'lg:pl-18' : 'lg:pl-64')}
+      >
         <AdminTopbar
           sidebarId={sidebarId}
           isSidebarOpen={isOpen}
@@ -64,7 +72,7 @@ export function AdminShell() {
         <main
           id={MAIN_ID}
           tabIndex={-1}
-          className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 outline-none sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col gap-5 px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6"
         >
           <Outlet />
         </main>

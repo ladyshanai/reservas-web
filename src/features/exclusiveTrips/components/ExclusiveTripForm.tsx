@@ -10,7 +10,14 @@ import {
 } from '../../../shared/forms/customer'
 import { CustomerFields } from '../../../shared/forms/CustomerFields'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Button, FormSection, RadioGroupField, TextField } from '../../../shared/ui'
+import {
+  Alert,
+  Button,
+  FormSection,
+  RadioGroupField,
+  TextField,
+  TimeField,
+} from '../../../shared/ui'
 import type { OfferingRate } from '../../catalog'
 import { useCreateExclusiveTrip } from '../hooks/useExclusiveTrips'
 import { TRIP_DIRECTION_LABELS } from '../labels'
@@ -88,9 +95,8 @@ export function ExclusiveTripForm({ day, price, onBooked }: ExclusiveTripFormPro
         />
       </FormSection>
       <FormSection columns={2}>
-        <TextField
+        <TimeField
           label="Horario deseado"
-          type="time"
           hint="El horario en que querés salir."
           error={errors.requestedTime?.message}
           {...register('requestedTime')}

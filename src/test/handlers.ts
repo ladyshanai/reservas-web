@@ -24,10 +24,19 @@ export function loggedInAs(user: typeof admin) {
   return http.get(`${API}/users/me`, () => HttpResponse.json(user))
 }
 
-/** "Puerta a puerta" with no bookings on the requested day. */
-export const noDoorToDoorBookings = http.get(`${API}/admin/door-to-door-bookings`, () =>
-  HttpResponse.json([]),
-)
+/** "Puerta a puerta" with no bookings nor departures, whatever the day. */
+export const emptyDoorToDoor = [
+  http.get(`${API}/admin/door-to-door-bookings`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/door-to-door-bookings/days`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/agenda`, ({ request }) =>
+    HttpResponse.json({
+      date: new URL(request.url).searchParams.get('date'),
+      slots: [],
+      exclusiveTrips: [],
+    }),
+  ),
+  http.get(`${API}/public/companies/test-company/offerings`, () => HttpResponse.json([])),
+]
 
 /** Brand and catalog of the test company (what visitors see on the home page). */
 export const company = {

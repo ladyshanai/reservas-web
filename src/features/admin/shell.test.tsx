@@ -1,14 +1,14 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { API, admin, loggedInAs, noDoorToDoorBookings } from '../../test/handlers'
+import { admin, loggedInAs, emptyDoorToDoor } from '../../test/handlers'
+import { parcelSearch } from '../../test/parcelSearch'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
 describe('admin shell', () => {
   it('shows where the admin is in the breadcrumbs', async () => {
-    server.use(loggedInAs(admin), noDoorToDoorBookings)
+    server.use(loggedInAs(admin), ...emptyDoorToDoor)
     renderApp('/admin')
 
     const crumbs = await screen.findByRole('navigation', { name: 'Ruta de navegación' })
@@ -17,7 +17,7 @@ describe('admin shell', () => {
   })
 
   it('opens the menu as a drawer and closes it with Escape, giving the focus back', async () => {
-    server.use(loggedInAs(admin), noDoorToDoorBookings)
+    server.use(loggedInAs(admin), ...emptyDoorToDoor)
     const user = userEvent.setup()
     renderApp('/admin')
 
@@ -41,8 +41,8 @@ describe('admin shell', () => {
   it('closes the drawer when a section is chosen', async () => {
     server.use(
       loggedInAs(admin),
-      noDoorToDoorBookings,
-      http.get(`${API}/admin/parcels`, () => HttpResponse.json([])),
+      ...emptyDoorToDoor,
+      parcelSearch(() => []),
     )
     const user = userEvent.setup()
     const { router } = renderApp('/admin')
@@ -58,8 +58,23 @@ describe('admin shell', () => {
     )
   })
 
+  it('collapses the desktop menu, keeps the names of its links and remembers it', async () => {
+    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    const user = userEvent.setup()
+    renderApp('/admin')
+
+    await user.click(await screen.findByRole('button', { name: 'Contraer menú' }))
+    const nav = screen.getByRole('navigation', { name: 'Panel de administración' })
+    expect(within(nav).getByRole('link', { name: 'Paquetes' })).toBeInTheDocument()
+
+    cleanup()
+    renderApp('/admin')
+    await user.click(await screen.findByRole('button', { name: 'Expandir menú' }))
+    expect(screen.getByRole('button', { name: 'Contraer menú' })).toBeInTheDocument()
+  })
+
   it('lets keyboard users skip to the content', async () => {
-    server.use(loggedInAs(admin), noDoorToDoorBookings)
+    server.use(loggedInAs(admin), ...emptyDoorToDoor)
     renderApp('/admin')
 
     expect(await screen.findByRole('link', { name: 'Saltar al contenido' })).toHaveAttribute(

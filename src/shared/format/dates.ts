@@ -93,6 +93,21 @@ export function formatShortDate(isoDate: string): string {
   return SHORT_DATE.format(parseIsoDate(isoDate))
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** True for a real calendar date written "YYYY-MM-DD" ("2026-02-31" is not one). */
+export function isIsoDate(text: string): boolean {
+  return ISO_DATE.test(text) && toIsoDate(parseIsoDate(text)) === text
+}
+
+/** What people type, "24/12/2026" or "1/5/2026", as "YYYY-MM-DD"; null if it is not a real date. */
+export function parseShortDate(text: string): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim())
+  if (!match) return null
+  const isoDate = `${match[3]}-${match[2].padStart(2, '0')}-${match[1].padStart(2, '0')}`
+  return isIsoDate(isoDate) ? isoDate : null
+}
+
 const WEEKDAY = new Intl.DateTimeFormat('es-AR', { weekday: 'long' })
 
 /** "lunes 14/12/2026" */

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StatusBadge } from '../booking/StatusBadge'
 import { Alert } from './Alert'
 import { EmptyState } from './EmptyState'
+import { FilterTabs } from './FilterTabs'
 import { NavTabs } from './NavTabs'
 import { SelectField } from './SelectField'
 import { Stepper } from './Stepper'
@@ -44,6 +45,32 @@ describe('NavTabs', () => {
       'page',
     )
     expect(within(nav).getByRole('link', { name: 'Primera' })).not.toHaveAttribute('aria-current')
+  })
+})
+
+describe('FilterTabs', () => {
+  it('presses one option at a time and shows the known counters', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <FilterTabs
+        label="Estado"
+        value="open"
+        onChange={onChange}
+        tabs={[
+          { value: 'open', label: 'Pedida', count: 3 },
+          { value: 'done', label: 'Completada' },
+        ]}
+      />,
+    )
+
+    const group = screen.getByRole('group', { name: 'Estado' })
+    expect(within(group).getByRole('button', { name: 'Pedida 3' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(within(group).getByRole('button', { name: 'Completada' }))
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('done')
   })
 })
 

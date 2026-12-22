@@ -2,21 +2,17 @@ import { CalendarClock, Inbox } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { BookingStatus } from '../../../shared/booking/bookingStatus'
-import { formatLongDate } from '../../../shared/format/dates'
+import { formatWeekdayDate } from '../../../shared/format/dates'
 import { useToday } from '../../../shared/hooks/useToday'
-import {
-  Alert,
-  Button,
-  Card,
-  EmptyState,
-  MonthCalendar,
-  PageHeader,
-  Spinner,
-} from '../../../shared/ui'
+import { Alert, Button, Card, EmptyState, PageHeader, Spinner } from '../../../shared/ui'
 import { DayDeparturesDialog } from '../components/DayDeparturesDialog'
-import { DoorToDoorBookingCard } from '../components/DoorToDoorBookingCard'
+import { DaySummary } from '../components/DaySummary'
+import { DepartureGroup } from '../components/DepartureGroup'
+import { DoorToDoorCalendar } from '../components/DoorToDoorCalendar'
 import { StatusFilter } from '../components/StatusFilter'
-import { useDoorToDoorBookings } from '../hooks/useAdmin'
+import { groupByDeparture } from '../departures'
+import { useAgenda, useDoorToDoorBookings } from '../hooks/useAdmin'
+import { parseStatusParam, STATUS_PARAM, toStatusParam } from '../statusParam'
 
 /** Statuses a door-to-door booking goes through. */
 const STATUSES: readonly BookingStatus[] = [
@@ -30,16 +26,8 @@ const STATUSES: readonly BookingStatus[] = [
 const DEFAULT_STATUS: BookingStatus = 'CONFIRMED'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-/** Day and status live in the URL (?fecha=2026-12-14&estado=CONFIRMED): reload and back keep them. */
+/** The day lives in the URL (?fecha=2026-12-14), like the status: reload and back keep them. */
 const DATE_PARAM = 'fecha'
-const STATUS_PARAM = 'estado'
-const ALL_STATUSES = 'todos'
-
-/** Only known values from the URL are used; anything else falls back to the default. */
-function statusFrom(param: string | null): BookingStatus | null {
-  if (param === ALL_STATUSES) return null
-  return STATUSES.find((status) => status === param) ?? DEFAULT_STATUS
-}
 
 export function DoorToDoorPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -47,23 +35,32 @@ export function DoorToDoorPage() {
   const today = useToday()
   const requestedDate = searchParams.get(DATE_PARAM) ?? ''
   const date = ISO_DATE.test(requestedDate) ? requestedDate : today
-  const status = statusFrom(searchParams.get(STATUS_PARAM))
+  const status = parseStatusParam(searchParams.get(STATUS_PARAM), STATUSES, DEFAULT_STATUS)
   const bookings = useDoorToDoorBookings(date, status)
+  // Only adds occupancy and departures without bookings: if it fails, the bookings still show.
+  const agenda = useAgenda(date)
+  const departures = groupByDeparture(bookings.data ?? [], agenda.data?.slots ?? [])
+  const isLoading = bookings.isPending || (agenda.isPending && departures.length === 0)
 
   const update = (nextDate: string, nextStatus: BookingStatus | null) =>
-    setSearchParams({ [DATE_PARAM]: nextDate, [STATUS_PARAM]: nextStatus ?? ALL_STATUSES })
+    setSearchParams({ [DATE_PARAM]: nextDate, [STATUS_PARAM]: toStatusParam(nextStatus) })
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <PageHeader
+        isCompact
         title="Puerta a puerta"
         description="Elegí un día para ver quién viaja y dónde buscarlo."
       />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4 lg:sticky lg:top-20">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-4 lg:sticky lg:top-18">
           <Card>
-            <MonthCalendar value={date} today={today} onChange={(day) => update(day, status)} />
+            <DoorToDoorCalendar
+              value={date}
+              today={today}
+              onChange={(day) => update(day, status)}
+            />
           </Card>
         </div>
 
@@ -72,7 +69,7 @@ export function DoorToDoorPage() {
             id="door-to-door-day"
             className="text-lg font-semibold tracking-tight text-ink first-letter:uppercase"
           >
-            {formatLongDate(date)}
+            {formatWeekdayDate(date)}
           </h2>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <StatusFilter
@@ -90,20 +87,31 @@ export function DoorToDoorPage() {
             </Button>
           </div>
 
-          {bookings.isPending && <Spinner label="Cargando reservas…" />}
+          {agenda.data && agenda.data.slots.length > 0 && <DaySummary slots={agenda.data.slots} />}
+
+          {isLoading && <Spinner label="Cargando reservas…" />}
           {bookings.isError && <Alert tone="error">{bookings.error.message}</Alert>}
-          {bookings.data?.length === 0 && (
+          {agenda.isError && !bookings.isError && (
+            <Alert tone="warning">No se pudo cargar la ocupación de las salidas.</Alert>
+          )}
+          {bookings.data && !isLoading && departures.length === 0 && (
             <Card>
               <EmptyState
+                isCompact
                 icon={Inbox}
-                title="No hay reservas con este estado este día."
-                description="Elegí otro día en el calendario o cambiá el estado."
+                title={
+                  agenda.data
+                    ? 'No hay salidas este día.'
+                    : 'No hay reservas con este estado este día.'
+                }
+                description="Elegí otro día en el calendario."
               />
             </Card>
           )}
-          {bookings.data?.map((booking) => (
-            <DoorToDoorBookingCard key={booking.bookingId} booking={booking} />
-          ))}
+          {bookings.data &&
+            departures.map((departure) => (
+              <DepartureGroup key={departure.key} departure={departure} />
+            ))}
         </section>
       </div>
 

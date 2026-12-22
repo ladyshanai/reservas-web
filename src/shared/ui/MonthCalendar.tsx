@@ -35,6 +35,34 @@ export interface MonthCalendarProps {
   readonly maxMonth?: string
   /** Tells which month the customer moved to, e.g. to load its days. */
   readonly onMonthChange?: (monthStart: string) => void
+  /** Without dayStatus: days before this one cannot be chosen. */
+  readonly minDate?: string
+  /**
+   * Whether arrow keys choose the day they reach (default, the page follows it) or only move the
+   * focus and Enter chooses (date pickers). Booking mode always moves.
+   */
+  readonly arrowKeys?: 'choose' | 'move'
+  /** Without dayStatus: a small mark under some days that says something about them. */
+  readonly dayMark?: (isoDate: string) => DayMark | undefined
+}
+
+/** A dot, a ring or a dash (they differ in shape, not only in color), with the words that explain it. */
+export interface DayMark {
+  readonly shape: 'dot' | 'ring' | 'dash'
+  /** Read after the date, e.g. "con salidas". */
+  readonly label: string
+}
+
+const MARK_STYLES: Record<DayMark['shape'], string> = {
+  dot: 'size-1.5 bg-brand',
+  ring: 'size-1.5 border border-ink-muted',
+  dash: 'h-1 w-3.5 bg-warning',
+}
+
+export function DayMarkIcon({ shape }: { readonly shape: DayMark['shape'] }) {
+  return (
+    <span aria-hidden className={classNames('block shrink-0 rounded-full', MARK_STYLES[shape])} />
+  )
 }
 
 /** Weeks start on Monday, as in Argentina. */
@@ -85,6 +113,10 @@ function clampMonth(month: string, minMonth?: string, maxMonth?: string): string
   return month
 }
 
+/** Today keeps its own mark when it is also the chosen day: an inner frame on the filled day. */
+const SELECTED_TODAY =
+  'before:absolute before:inset-1 before:rounded-md before:border-2 before:border-on-brand'
+
 function dayStyle(isSelected: boolean, status: DayStatus | undefined) {
   if (isSelected) return 'bg-brand font-semibold text-on-brand shadow-sm'
   if (status) return STATUS_STYLES[status]
@@ -100,10 +132,14 @@ export function MonthCalendar({
   minMonth,
   maxMonth,
   onMonthChange,
+  minDate,
+  arrowKeys = 'choose',
+  dayMark,
 }: MonthCalendarProps) {
   const [month, setMonth] = useState(() => startOfMonth(value ?? today))
   const [shownValue, setShownValue] = useState(value)
-  // Booking mode: the day the arrow keys reached, not chosen yet.
+  const arrowsOnlyMove = dayStatus !== undefined || arrowKeys === 'move'
+  // The day the arrow keys reached, not chosen yet.
   const [focusedDay, setFocusedDay] = useState<string | null>(null)
   // A day chosen from outside (admin: URL, "Hoy", arrow keys) brings its month into view.
   // In booking mode a day is only chosen from the visible month, so this never moves it.
@@ -134,6 +170,9 @@ export function MonthCalendar({
     days.find((day) => dayStatus?.(day) === 'available') ??
     month
 
+  const isChoosable = (day: string) =>
+    dayStatus ? dayStatus(day) === 'available' : !minDate || day >= minDate
+
   // Told in the same event, so the parent loads the new month in the same render (no flash of old days).
   const showMonth = (next: string) => {
     const shown = clampMonth(next, minMonth, maxMonth)
@@ -149,7 +188,7 @@ export function MonthCalendar({
     const nextMonth = startOfMonth(next)
     if (nextMonth !== clampMonth(nextMonth, minMonth, maxMonth)) return
     shouldFocus.current = true
-    if (dayStatus) {
+    if (arrowsOnlyMove) {
       setFocusedDay(next)
       if (nextMonth !== month) showMonth(nextMonth)
     } else {
@@ -158,7 +197,7 @@ export function MonthCalendar({
   }
 
   const choose = (day: string) => {
-    if (dayStatus && dayStatus(day) !== 'available') return
+    if (!isChoosable(day)) return
     setFocusedDay(null)
     onChange(day)
   }
@@ -176,7 +215,11 @@ export function MonthCalendar({
           <button
             type="button"
             className={`${NAV_BUTTON} w-auto px-3 text-sm font-medium`}
-            onClick={() => (dayStatus ? showMonth(startOfMonth(today)) : onChange(today))}
+            onClick={() => {
+              // Also when today is already chosen: the calendar may be showing another month.
+              showMonth(startOfMonth(today))
+              if (!dayStatus) choose(today)
+            }}
           >
             Hoy
           </button>
@@ -226,7 +269,9 @@ export function MonthCalendar({
             <tr key={week.find(Boolean)}>
               {week.map((day, index) => {
                 if (!day) return <td key={`blank-${index}`} className="p-0.5" />
-                const status = dayStatus?.(day)
+                // In a picker, days before the first allowed one look like past days.
+                const status = dayStatus?.(day) ?? (isChoosable(day) ? undefined : 'past')
+                const mark = dayStatus ? undefined : dayMark?.(day)
                 const isToday = day === today
                 const isSelected = day === value
                 return (
@@ -234,13 +279,15 @@ export function MonthCalendar({
                     <button
                       type="button"
                       tabIndex={day === focusable ? 0 : -1}
-                      aria-label={
-                        status
-                          ? `${formatLongDate(day)}, ${STATUS_LABELS[status]}`
-                          : formatLongDate(day)
-                      }
+                      aria-label={[
+                        formatLongDate(day),
+                        status && STATUS_LABELS[status],
+                        mark?.label,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                       aria-pressed={isSelected}
-                      aria-disabled={status && status !== 'available' ? true : undefined}
+                      aria-disabled={isChoosable(day) ? undefined : true}
                       aria-current={isToday ? 'date' : undefined}
                       onClick={() => choose(day)}
                       onKeyDown={(event) => onKeyDown(event, day)}
@@ -248,10 +295,23 @@ export function MonthCalendar({
                         'relative flex h-11 w-full flex-col items-center justify-center rounded-lg text-sm transition-colors sm:h-12',
                         'focus-ring',
                         dayStyle(isSelected, status),
-                        isToday && !isSelected && 'ring-2 ring-brand ring-inset',
+                        isToday &&
+                          (isSelected
+                            ? SELECTED_TODAY
+                            : 'font-semibold ring-2 ring-brand ring-inset'),
                       )}
                     >
                       {Number(day.slice(8))}
+                      {mark && (
+                        <span
+                          className={classNames(
+                            'absolute bottom-1.5',
+                            isSelected && 'brightness-0 invert',
+                          )}
+                        >
+                          <DayMarkIcon shape={mark.shape} />
+                        </span>
+                      )}
                       {status === 'available' && !isSelected && (
                         <span
                           aria-hidden

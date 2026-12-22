@@ -20,7 +20,11 @@ export function Stepper({ steps, current }: StepperProps) {
             <li
               key={step}
               aria-current={isCurrent ? 'step' : undefined}
-              className="flex min-w-0 flex-1 items-center gap-2"
+              className={classNames(
+                'flex min-w-0 items-center gap-2',
+                // On phones only the current step shows its name: it takes the room it needs.
+                isCurrent ? 'flex-initial sm:flex-1' : 'flex-1',
+              )}
             >
               <span
                 className={classNames(

@@ -1,15 +1,19 @@
 import { z } from 'zod'
+import { isIsoDate } from '../../../shared/format/dates'
 import { isValidAmount, requiredText } from '../../../shared/forms/fieldRules'
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** "today" comes from the caller, so the rule stays pure and testable. */
 const dateFrom = (today: string, message: string) =>
   z
     .string()
-    .regex(ISO_DATE, message)
-    .refine((value) => value >= today, 'No se pueden usar fechas pasadas')
+    .min(1, message)
+    .refine(
+      (value) => value === '' || isIsoDate(value),
+      'Escribí una fecha válida, por ejemplo 24/12/2026',
+    )
+    .refine((value) => !isIsoDate(value) || value >= today, 'No se pueden usar fechas pasadas')
 
 export function blockedPeriodSchema(today: string) {
   return z

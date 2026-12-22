@@ -11,11 +11,15 @@ export interface BlockedPeriod {
   readonly offeringName: string | null
 }
 
-export interface NewBlockedPeriod {
+export interface BlockedDays {
   readonly startDate: string
   readonly endDate: string
-  readonly reason: string
+  /** Left out for the whole company. */
   readonly offeringId?: number
+}
+
+export interface NewBlockedPeriod extends BlockedDays {
+  readonly reason: string
 }
 
 export interface Rate {

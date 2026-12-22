@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { classNames } from './classNames'
+import { TABS_LIST_CLASSES, TABS_SCROLL_CLASSES, tabClasses } from './tabStyles'
 
 export interface NavTab {
   readonly to: string
@@ -18,21 +18,11 @@ export interface NavTabsProps {
  */
 export function NavTabs({ label, tabs }: NavTabsProps) {
   return (
-    <nav aria-label={label} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <ul className="flex min-w-max gap-1 border-b border-line">
+    <nav aria-label={label} className={TABS_SCROLL_CLASSES}>
+      <ul className={TABS_LIST_CLASSES}>
         {tabs.map((tab) => (
           <li key={tab.to}>
-            <NavLink
-              to={tab.to}
-              className={({ isActive }) =>
-                classNames(
-                  'focus-ring -mb-px flex min-h-11 items-center rounded-t-lg border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors',
-                  isActive
-                    ? 'border-brand text-brand'
-                    : 'border-transparent text-ink-muted hover:border-line-strong hover:text-ink',
-                )
-              }
-            >
+            <NavLink to={tab.to} className={({ isActive }) => tabClasses(isActive)}>
               {tab.label}
             </NavLink>
           </li>

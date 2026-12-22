@@ -10,6 +10,8 @@ export interface ConfirmButtonProps {
   readonly isLoading?: boolean
   readonly variant?: ButtonProps['variant']
   readonly icon?: ButtonProps['icon']
+  /** For the first button only, e.g. to keep it as wide as its text on phones. */
+  readonly className?: string
 }
 
 /** Two-step action in place (no browser dialogs): first click asks, second click confirms. */
@@ -21,12 +23,13 @@ export function ConfirmButton({
   isLoading = false,
   variant = 'secondary',
   icon,
+  className,
 }: ConfirmButtonProps) {
   const [isAsking, setIsAsking] = useState(false)
 
   if (!isAsking) {
     return (
-      <Button variant={variant} icon={icon} onClick={() => setIsAsking(true)}>
+      <Button variant={variant} icon={icon} className={className} onClick={() => setIsAsking(true)}>
         {label}
       </Button>
     )

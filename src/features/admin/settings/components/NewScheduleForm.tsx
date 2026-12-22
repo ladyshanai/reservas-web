@@ -39,35 +39,34 @@ export function NewScheduleForm({ offeringId }: { readonly offeringId: number })
   )
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+    <form onSubmit={onSubmit} noValidate>
       <CardHeader
         title="Nuevo horario"
         description="Al agregarlo se generan sus salidas de los próximos días."
       />
-      {create.isError && <Alert tone="error">{create.error.message}</Alert>}
-      {create.isSuccess && (
-        <Alert tone="success">Horario agregado. Sus salidas ya se generaron.</Alert>
-      )}
-      <FormSection columns={2}>
-        <SelectField
-          label="Día"
-          options={DAY_OPTIONS}
-          error={errors.dayOfWeek?.message}
-          {...register('dayOfWeek')}
-        />
-        <ScheduleFields
-          fields={{
-            departureTime: register('departureTime'),
-            route: register('route'),
-            capacity: register('capacity'),
-          }}
-          errors={errors}
-        />
-      </FormSection>
-      <div className="flex justify-end border-t border-line pt-4">
-        <Button type="submit" icon={Plus} isLoading={create.isPending}>
-          Agregar horario
-        </Button>
+      <div className="flex flex-col gap-4">
+        {create.isError && <Alert tone="error">{create.error.message}</Alert>}
+        <FormSection columns={2}>
+          <SelectField
+            label="Día"
+            options={DAY_OPTIONS}
+            error={errors.dayOfWeek?.message}
+            {...register('dayOfWeek')}
+          />
+          <ScheduleFields
+            fields={{
+              departureTime: register('departureTime'),
+              route: register('route'),
+              capacity: register('capacity'),
+            }}
+            errors={errors}
+          />
+        </FormSection>
+        <div className="flex justify-end">
+          <Button type="submit" icon={Plus} isLoading={create.isPending}>
+            Agregar horario
+          </Button>
+        </div>
       </div>
     </form>
   )

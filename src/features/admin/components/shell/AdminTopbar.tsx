@@ -23,7 +23,7 @@ export function AdminTopbar({
   const crumbs = adminBreadcrumbs(pathname)
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
-      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 w-full max-w-screen-2xl items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button
           ref={menuButtonRef}
           type="button"
