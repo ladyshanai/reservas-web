@@ -14,6 +14,12 @@ const STATUS_TONES: Record<BookingStatus, BadgeTone> = {
   COMPLETED: 'success',
 }
 
-export function StatusBadge({ status }: { readonly status: BookingStatus }) {
-  return <Badge tone={STATUS_TONES[status]}>{BOOKING_STATUS_LABELS[status]}</Badge>
+export interface StatusBadgeProps {
+  readonly status: BookingStatus
+  /** Other words for each status, where the usual ones do not fit. */
+  readonly labels?: Readonly<Record<BookingStatus, string>>
+}
+
+export function StatusBadge({ status, labels = BOOKING_STATUS_LABELS }: StatusBadgeProps) {
+  return <Badge tone={STATUS_TONES[status]}>{labels[status]}</Badge>
 }

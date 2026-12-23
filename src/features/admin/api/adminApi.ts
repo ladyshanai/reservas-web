@@ -1,6 +1,7 @@
 import { apiRequest } from '../../../shared/api'
-import type { BookingStatus } from '../../../shared/booking/bookingStatus'
 import type { DateRange } from '../../../shared/booking/calendar'
+import type { CreatedBooking } from '../../../shared/booking/types'
+import type { NewDoorToDoorBooking } from '../../bookings'
 import type {
   AdminExclusiveTrip,
   AdminParcel,
@@ -9,8 +10,10 @@ import type {
   Agenda,
   BookedDay,
   DoorToDoorBooking,
+  ManualPaymentMethod,
   ParcelPage,
   ParcelSearch,
+  PaymentStatus,
   SlotCancellation,
 } from '../types'
 
@@ -21,12 +24,45 @@ const BASE = '/admin'
 /** Door-to-door bookings of one day; without status, all of them. */
 export function getDoorToDoorBookings(
   date: string,
-  status: BookingStatus | null,
   signal?: AbortSignal,
 ): Promise<DoorToDoorBooking[]> {
   const query = new URLSearchParams({ date })
-  if (status) query.set('status', status)
   return apiRequest<DoorToDoorBooking[]>(`${BASE}/door-to-door-bookings?${query}`, { signal })
+}
+
+/** The company books for a customer: same rules as the web, more time to pay. */
+export function createManualBooking(
+  booking: NewDoorToDoorBooking,
+  idempotencyKey?: string,
+): Promise<CreatedBooking> {
+  return apiRequest<CreatedBooking>(`${BASE}/door-to-door-bookings`, {
+    method: 'POST',
+    body: booking,
+    idempotencyKey,
+  })
+}
+
+/** Frees its seats; the backend refuses it once the departure has left. */
+export function cancelDoorToDoorBooking(bookingId: number): Promise<DoorToDoorBooking> {
+  return apiRequest<DoorToDoorBooking>(`${BASE}/door-to-door-bookings/${bookingId}`, {
+    method: 'PATCH',
+    body: { status: 'CANCELLED' },
+  })
+}
+
+/** The customer paid the company directly: always the whole price, so no amount is sent. */
+export function recordPayment(bookingId: number, method: ManualPaymentMethod): Promise<unknown> {
+  return apiRequest<unknown>(`${BASE}/bookings/${bookingId}/payments`, {
+    method: 'POST',
+    body: { method },
+  })
+}
+
+/** Gives the whole online payment back. The status does not change yet if Mercado Pago takes its time. */
+export function refundPayment(
+  bookingId: number,
+): Promise<{ readonly paymentStatus: PaymentStatus }> {
+  return apiRequest(`${BASE}/bookings/${bookingId}/refunds`, { method: 'POST' })
 }
 
 /** Days with bookings between two dates, both included; past days too. */

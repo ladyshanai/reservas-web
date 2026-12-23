@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Lock } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { applyFieldErrors } from '../../../../shared/forms/applyFieldErrors'
+import { isIsoDate } from '../../../../shared/format/dates'
 import { useToday } from '../../../../shared/hooks/useToday'
 import { Alert, Button, CardHeader, DateField, SelectField, TextField } from '../../../../shared/ui'
 import { useOfferings } from '../../../catalog'
@@ -28,12 +29,22 @@ export function NewBlockedPeriodForm() {
     control,
     handleSubmit,
     setError,
+    getValues,
+    setValue,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitted },
   } = useForm<BlockedPeriodValues>({
     resolver: zodResolver(schema),
     defaultValues: { startDate: '', endDate: '', reason: '', offeringId: WHOLE_COMPANY },
   })
+  /** Last end set by the start: while nobody changes it, it keeps following the start. */
+  const followedEnd = useRef('')
+  const followStart = (startDate: string) => {
+    const endDate = getValues('endDate')
+    if (!isIsoDate(startDate) || (endDate !== '' && endDate !== followedEnd.current)) return
+    followedEnd.current = startDate
+    setValue('endDate', startDate, { shouldValidate: isSubmitted })
+  }
   const conflict = conflictDetails(create.error)
   const offeringOptions = [
     { value: WHOLE_COMPANY, label: 'Toda la empresa' },
@@ -81,6 +92,10 @@ export function NewBlockedPeriodForm() {
                 render={({ field }) => (
                   <DateField
                     {...field}
+                    onChange={(value) => {
+                      field.onChange(value)
+                      followStart(value)
+                    }}
                     label="Desde"
                     min={today}
                     error={errors.startDate?.message}
@@ -95,7 +110,7 @@ export function NewBlockedPeriodForm() {
                     {...field}
                     label="Hasta"
                     min={today}
-                    hint="Un solo día: repetí la fecha."
+                    hint="Para un solo día, dejá la misma fecha."
                     error={errors.endDate?.message}
                   />
                 )}

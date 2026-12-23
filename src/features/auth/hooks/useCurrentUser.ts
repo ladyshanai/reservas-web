@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getCurrentUser } from '../api/authApi'
-
-export const CURRENT_USER_QUERY_KEY = ['auth', 'current-user'] as const
+import { CURRENT_USER_QUERY_KEY } from '../session'
 
 /** Logged-in user, or null. Asked once and cached; login/logout update the cache. */
 export function useCurrentUser() {

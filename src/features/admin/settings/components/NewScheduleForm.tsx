@@ -14,8 +14,13 @@ const DAY_OPTIONS = [
   ...DAYS.map((day) => ({ value: String(day), label: DAY_LABELS[day] })),
 ]
 
-export function NewScheduleForm({ offeringId }: { readonly offeringId: number }) {
-  const create = useCreateSchedule(offeringId)
+export interface NewScheduleFormProps {
+  readonly offeringId: number
+  readonly hasFixedTime: boolean
+}
+
+export function NewScheduleForm({ offeringId, hasFixedTime }: NewScheduleFormProps) {
+  const create = useCreateSchedule(offeringId, hasFixedTime)
   const {
     register,
     handleSubmit,
@@ -23,7 +28,7 @@ export function NewScheduleForm({ offeringId }: { readonly offeringId: number })
     reset,
     formState: { errors },
   } = useForm<NewScheduleFormValues>({
-    resolver: zodResolver(newScheduleSchema),
+    resolver: zodResolver(newScheduleSchema(hasFixedTime)),
     defaultValues: { dayOfWeek: '', departureTime: '', route: '', capacity: '' },
   })
 
@@ -41,8 +46,12 @@ export function NewScheduleForm({ offeringId }: { readonly offeringId: number })
   return (
     <form onSubmit={onSubmit} noValidate>
       <CardHeader
-        title="Nuevo horario"
-        description="Al agregarlo se generan sus salidas de los próximos días."
+        title={hasFixedTime ? 'Nuevo horario' : 'Habilitar un día'}
+        description={
+          hasFixedTime
+            ? 'Al agregarlo se generan sus salidas de los próximos días.'
+            : 'Ese día se va a poder reservar. La hora la elige el cliente en cada viaje.'
+        }
       />
       <div className="flex flex-col gap-4">
         {create.isError && <Alert tone="error">{create.error.message}</Alert>}
@@ -59,12 +68,13 @@ export function NewScheduleForm({ offeringId }: { readonly offeringId: number })
               route: register('route'),
               capacity: register('capacity'),
             }}
+            hasFixedTime={hasFixedTime}
             errors={errors}
           />
         </FormSection>
         <div className="flex justify-end">
           <Button type="submit" icon={Plus} isLoading={create.isPending}>
-            Agregar horario
+            {hasFixedTime ? 'Agregar horario' : 'Habilitar día'}
           </Button>
         </div>
       </div>

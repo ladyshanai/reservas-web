@@ -1,17 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { useLocation, useNavigate } from 'react-router'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
 import { ADMIN_PATH } from '../../../shared/routing/paths'
 import { redirectTargetFrom } from '../../../shared/routing/safeRedirect'
-import { Alert, Button, Card, TextField } from '../../../shared/ui'
+import { Alert, Button, Card, PasswordField, TextField } from '../../../shared/ui'
 import { useLogin } from '../hooks/useAuthMutations'
 import { loginSchema, type LoginFormValues } from '../schemas'
+import { hasSessionExpired } from '../session'
 
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const login = useLogin()
+  const isSessionExpired = hasSessionExpired(useQueryClient())
   const {
     register,
     handleSubmit,
@@ -36,18 +39,20 @@ export function LoginPage() {
         Acceso al panel de la empresa. Los clientes no necesitan cuenta para reservar.
       </p>
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+        {isSessionExpired && !login.isError && (
+          <Alert tone="warning">Tu sesión venció. Ingresá de nuevo para seguir.</Alert>
+        )}
         {login.isError && <Alert tone="error">{login.error.message}</Alert>}
         <TextField
           label="Teléfono"
           type="tel"
-          autoComplete="tel"
+          autoComplete="username"
           inputMode="tel"
           error={errors.phone?.message}
           {...register('phone')}
         />
-        <TextField
+        <PasswordField
           label="Contraseña"
-          type="password"
           autoComplete="current-password"
           error={errors.password?.message}
           {...register('password')}

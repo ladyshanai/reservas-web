@@ -8,3 +8,9 @@ const price = z
 export const parcelQuoteSchema = z.object({ price })
 
 export type ParcelQuoteValues = z.infer<typeof parcelQuoteSchema>
+
+export const recordPaymentSchema = z.object({
+  method: z.enum(['CASH', 'TRANSFER'], 'Elegí cómo pagó el cliente'),
+})
+
+export type RecordPaymentFormValues = z.infer<typeof recordPaymentSchema>

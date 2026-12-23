@@ -1,14 +1,22 @@
-import { MapPin, Users } from 'lucide-react'
+import { Banknote, MapPin, Users } from 'lucide-react'
 import { StatusBadge } from '../../../shared/booking/StatusBadge'
-import { formatTime } from '../../../shared/format/dates'
+import { formatDeadline, formatTime } from '../../../shared/format/dates'
+import { formatMoney } from '../../../shared/format/money'
+import { useToday } from '../../../shared/hooks/useToday'
 import { DetailList } from '../../../shared/ui'
-import type { DoorToDoorBooking } from '../types'
 import { BookingCode } from './BookingCode'
 import { ContactLinks } from './ContactLinks'
+import {
+  DoorToDoorBookingActions,
+  type DoorToDoorBookingActionsProps,
+} from './DoorToDoorBookingActions'
+import { PaymentNotice } from './PaymentNotice'
 
 /** One passenger booking inside its departure: who travels, where to pick them up and drop them off. */
-export function DoorToDoorBookingCard({ booking }: { readonly booking: DoorToDoorBooking }) {
-  const { customer } = booking
+export function DoorToDoorBookingCard({ booking, hasLeft }: DoorToDoorBookingActionsProps) {
+  const { customer, appliedPrice, paymentDueAt } = booking
+  const today = useToday()
+  const isUnpaid = booking.status === 'PENDING_PAYMENT'
   const departure = `${formatTime(booking.departureTime)} · ${booking.route ?? booking.offeringName}`
   return (
     <article
@@ -37,8 +45,19 @@ export function DoorToDoorBookingCard({ booking }: { readonly booking: DoorToDoo
             label: 'Lugares',
             value: booking.seats === 1 ? '1 lugar' : `${booking.seats} lugares`,
           },
+          appliedPrice !== null && {
+            icon: Banknote,
+            label: 'Total',
+            value: `${formatMoney(appliedPrice)}${
+              isUnpaid && paymentDueAt
+                ? ` · Tiene hasta las ${formatDeadline(paymentDueAt, today)} para pagar`
+                : ''
+            }`,
+          },
         ]}
       />
+      <PaymentNotice payment={booking.payment} />
+      <DoorToDoorBookingActions booking={booking} hasLeft={hasLeft} />
     </article>
   )
 }

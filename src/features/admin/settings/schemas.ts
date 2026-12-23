@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { isIsoDate } from '../../../shared/format/dates'
+import { toNationalPhone } from '../../../shared/format/phone'
+import { INVALID_CUSTOMER_PHONE, optionalEmail } from '../../../shared/forms/customer'
 import { isValidAmount, requiredText } from '../../../shared/forms/fieldRules'
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -39,24 +41,38 @@ export function rateSchema(today: string) {
   })
 }
 
-/** Time is optional (exclusive trips agree it per trip); capacity is optional too. */
-export const scheduleSchema = z.object({
-  departureTime: z.union([z.literal(''), z.string().regex(TIME_PATTERN, 'Indicá una hora válida')]),
-  route: z.string().trim().max(80, 'Admite hasta 80 caracteres'),
-  capacity: z.union([
-    z.literal(''),
-    z.string().regex(/^[1-9]\d{0,2}$/, 'Indicá un cupo mayor a cero'),
-  ]),
+const departureTime = z.string().regex(TIME_PATTERN, 'Indicá una hora válida')
+const capacity = z.string().regex(/^[1-9]\d{0,2}$/, 'Indicá un cupo mayor a cero')
+
+/** A fixed departure needs time and capacity; without one, the time is agreed per trip. */
+export function scheduleSchema(hasFixedTime: boolean) {
+  return z.object({
+    departureTime: hasFixedTime ? departureTime : z.literal(''),
+    route: z.string().trim().max(80, 'Admite hasta 80 caracteres'),
+    capacity: hasFixedTime ? capacity : z.union([z.literal(''), capacity]),
+  })
+}
+
+export function newScheduleSchema(hasFixedTime: boolean) {
+  return scheduleSchema(hasFixedTime).extend({
+    dayOfWeek: z.string().regex(/^[1-7]$/, 'Elegí el día'),
+  })
+}
+
+/** Both optional: an empty one is not shown to customers. */
+export const contactSchema = z.object({
+  whatsapp: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || toNationalPhone(value) !== null, INVALID_CUSTOMER_PHONE),
+  email: optionalEmail,
 })
 
-export const newScheduleSchema = scheduleSchema.extend({
-  dayOfWeek: z.string().regex(/^[1-7]$/, 'Elegí el día'),
-})
-
+export type ContactFormValues = z.infer<typeof contactSchema>
 export type BlockedPeriodValues = z.infer<ReturnType<typeof blockedPeriodSchema>>
 export type RateValues = z.infer<ReturnType<typeof rateSchema>>
-export type ScheduleFormValues = z.infer<typeof scheduleSchema>
-export type NewScheduleFormValues = z.infer<typeof newScheduleSchema>
+export type ScheduleFormValues = z.infer<ReturnType<typeof scheduleSchema>>
+export type NewScheduleFormValues = z.infer<ReturnType<typeof newScheduleSchema>>
 
 /** Form strings -> request body: empty fields are left out. */
 export function toScheduleValues(values: ScheduleFormValues) {

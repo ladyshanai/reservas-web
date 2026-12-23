@@ -26,6 +26,16 @@ export function customerPhoneField(message: string) {
     .refine((value) => toNationalPhone(value) !== null, INVALID_CUSTOMER_PHONE)
 }
 
+/** Empty, or an email. */
+export const optionalEmail = z
+  .string()
+  .trim()
+  .max(254, 'Admite hasta 254 caracteres')
+  .refine((value) => value === '' || EMAIL.safeParse(value).success, 'El email no es válido')
+
+/** Who fills in a booking form: the customer on the web, or the company for a customer. */
+export type BookedBy = 'CUSTOMER' | 'COMPANY'
+
 export const CONTACT_CHANNEL_LABELS: Record<ContactChannel, string> = {
   WHATSAPP: 'WhatsApp',
   SMS: 'SMS',
@@ -36,11 +46,7 @@ const CONTACT_CHANNELS = ['WHATSAPP', 'SMS'] as const satisfies readonly Contact
 export const customerSchema = z.object({
   name: requiredText('El nombre es obligatorio', 120),
   phone: customerPhoneField('El teléfono es obligatorio'),
-  email: z
-    .string()
-    .trim()
-    .max(254, 'Admite hasta 254 caracteres')
-    .refine((value) => value === '' || EMAIL.safeParse(value).success, 'El email no es válido'),
+  email: optionalEmail,
   notifyBy: z.enum(CONTACT_CHANNELS, 'Elegí cómo recibir el código'),
 })
 

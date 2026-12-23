@@ -24,6 +24,30 @@ export function loggedInAs(user: typeof admin) {
   return http.get(`${API}/users/me`, () => HttpResponse.json(user))
 }
 
+/** "Inicio" with nothing today and nothing pending. */
+export const quietDashboard = {
+  date: '2026-12-14',
+  today: { departureCount: 0, confirmedPassengers: 0, departures: [], exclusiveTrips: [] },
+  pending: {
+    parcelsToQuote: 0,
+    doorToDoorPayments: 0,
+    firstDoorToDoorPaymentDate: null,
+    exclusiveTripPayments: 0,
+    doorToDoorRefunds: 0,
+    firstDoorToDoorRefundDate: null,
+    exclusiveTripRefunds: 0,
+    lateParcelPickups: 0,
+    lateParcelDeliveries: 0,
+    unfinishedTrips: 0,
+    tripsToReview: 0,
+    offeringsWithoutRate: [],
+  },
+}
+
+export const emptyDashboard = http.get(`${API}/admin/dashboard`, () =>
+  HttpResponse.json(quietDashboard),
+)
+
 /** "Puerta a puerta" with no bookings nor departures, whatever the day. */
 export const emptyDoorToDoor = [
   http.get(`${API}/admin/door-to-door-bookings`, () => HttpResponse.json([])),
@@ -45,6 +69,8 @@ export const company = {
   logoUrl: null,
   primaryColor: '#0548B0',
   secondaryColor: '#FDE718',
+  whatsapp: null,
+  email: null,
   offerings: [
     {
       code: 'PARCEL',

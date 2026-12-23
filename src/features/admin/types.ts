@@ -26,6 +26,9 @@ export interface ParcelSearch {
   readonly text: string
   /** null for any status. */
   readonly status: BookingStatus | null
+  /** Travel dates, both included; null leaves that side open. */
+  readonly from: string | null
+  readonly to: string | null
   /** Starts at 0. */
   readonly page: number
   readonly size: number
@@ -43,9 +46,25 @@ export interface BookedDay {
   readonly bookings: number
 }
 
+/** How a customer paid the company directly, outside the online payment. */
+export type ManualPaymentMethod = 'CASH' | 'TRANSFER'
+
+export type PaymentStatus =
+  'PENDING' | 'APPROVED' | 'EXPIRED' | 'TO_REFUND' | 'REFUNDED' | 'DISPUTED'
+
+/** How the payment of a booking stands; bookings nobody tried to pay have none. */
+export interface BookingPayment {
+  readonly status: PaymentStatus
+  /** Paid through Mercado Pago, not collected by the company in cash or by transfer. */
+  readonly online: boolean
+  /** The company can give the money back from here. */
+  readonly refundable: boolean
+}
+
 export interface AdminExclusiveTrip {
   readonly customer: CustomerContact
   readonly trip: ExclusiveTrip
+  readonly payment: BookingPayment | null
 }
 
 /** One door-to-door booking in the "Puerta a puerta" view, with its departure. */
@@ -61,6 +80,10 @@ export interface DoorToDoorBooking {
   readonly originAddress: string
   readonly destinationAddress: string
   readonly flightCode: string | null
+  readonly appliedPrice: number | null
+  /** Until when an unpaid booking holds its seats (ISO instant). */
+  readonly paymentDueAt: string | null
+  readonly payment: BookingPayment | null
 }
 
 /** A passenger booking of a departure (cancelled and expired ones are not sent). */
@@ -103,6 +126,6 @@ export interface SlotCancellation {
 }
 
 /** Status changes the company makes on a parcel. */
-export type AdminParcelStatus = 'PICKED_UP' | 'COMPLETED' | 'REJECTED'
+export type AdminParcelStatus = 'PICKED_UP' | 'COMPLETED' | 'REJECTED' | 'CANCELLED'
 /** Status changes the company makes on an exclusive trip. */
 export type AdminTripStatus = 'COMPLETED' | 'REJECTED' | 'CANCELLED'

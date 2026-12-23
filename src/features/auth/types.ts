@@ -7,6 +7,11 @@ export interface CurrentUser {
   readonly role: Role
 }
 
+export interface PasswordChange {
+  readonly currentPassword: string
+  readonly newPassword: string
+}
+
 export interface LoginCredentials {
   readonly phone: string
   readonly password: string

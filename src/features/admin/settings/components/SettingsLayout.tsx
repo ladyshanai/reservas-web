@@ -8,7 +8,7 @@ export function SettingsLayout() {
       <PageHeader
         isCompact
         title="Configuración"
-        description="Administrá la disponibilidad, los precios y los horarios de tus servicios."
+        description="Administrá la disponibilidad, los precios, los horarios y el contacto de tu empresa."
       />
       <NavTabs label="Configuración" tabs={SETTINGS_TABS} />
       <Outlet />

@@ -13,6 +13,9 @@ export interface ProblemDetail {
 /** Status used when the request never reached the server (offline, DNS, CORS...). */
 export const NETWORK_ERROR_STATUS = 0
 
+/** Gateway errors: a proxy answered because the backend is down or unreachable. */
+export const UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504])
+
 /** Error thrown by the HTTP client. `message` is always a Spanish text ready to show to the user. */
 export class ApiError extends Error {
   readonly status: number
@@ -31,6 +34,14 @@ export class ApiError extends Error {
 
   get isUnauthorized(): boolean {
     return this.status === 401
+  }
+
+  /**
+   * The answer never came: offline, or a proxy that could not reach the backend. The request may have
+   * been processed or not, so what the screen shows is still the best guess.
+   */
+  get isOutcomeUnknown(): boolean {
+    return this.isNetworkError || UNAVAILABLE_STATUSES.has(this.status)
   }
 
   get isNetworkError(): boolean {

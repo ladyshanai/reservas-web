@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSingleMutation } from '../../../shared/hooks/useSingleMutation'
 import type { CustomerDecision } from '../../../shared/booking/bookingStatus'
 import type { BookingAccess } from '../../../shared/booking/types'
 import { catalogKeys } from '../../catalog'
@@ -23,7 +24,7 @@ export function useMyBooking(access: BookingAccess | null) {
 
 export function useChangeBookingStatus(access: BookingAccess) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useSingleMutation({
     mutationFn: (status: CustomerDecision) => changeBookingStatus(access, status),
     onSuccess: (updated) => queryClient.setQueryData(myBookingKey(access), updated),
     // A cancellation frees seats; accepting or cancelling an exclusive trip changes the free days.
@@ -38,7 +39,7 @@ export function useChangeBookingStatus(access: BookingAccess) {
 /** Uploads the photos one by one; stops at the first error so the customer sees which one failed. */
 export function useUploadParcelPhotos(access: BookingAccess) {
   const queryClient = useQueryClient()
-  return useMutation({
+  return useSingleMutation({
     mutationFn: async (photos: readonly File[]) => {
       for (const photo of photos) {
         await uploadParcelPhoto(access, photo)

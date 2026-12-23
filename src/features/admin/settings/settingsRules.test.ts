@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countDays, periodLabel } from './blockedPeriod'
-import { rateTimeline } from './rateTimeline'
+import { rateHistory, rateTimeline } from './rateTimeline'
 import { groupByWeekday } from './scheduleGroups'
 import type { DayOfWeek, Rate, Schedule } from './types'
 
@@ -40,7 +40,25 @@ describe('rateTimeline', () => {
 
     expect(timeline.current?.id).toBe(3)
     expect(timeline.upcoming.map(({ id }) => id)).toEqual([4, 5])
-    expect(timeline.past.map(({ id }) => id)).toEqual([2, 1])
+  })
+
+  it('says what each price is in the history, per variant', () => {
+    const history = rateHistory(
+      [
+        rate(1, '2026-01-01'),
+        rate(2, '2026-06-01'),
+        rate(3, '2027-01-01'),
+        { ...rate(4, '2026-02-01'), variant: 'SMALL' },
+      ],
+      '2026-12-21',
+    )
+
+    expect(history.map(({ rate: { id }, state }) => [id, state])).toEqual([
+      [3, 'upcoming'],
+      [2, 'current'],
+      [4, 'current'],
+      [1, 'past'],
+    ])
   })
 
   it('has no price in force before the first one starts', () => {

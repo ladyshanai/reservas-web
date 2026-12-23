@@ -1,6 +1,8 @@
 export { RedirectIfAuthenticated } from './components/RedirectIfAuthenticated'
 export { RequireAuth } from './components/RequireAuth'
 export { UserMenu } from './components/UserMenu'
+export { useCurrentUser } from './hooks/useCurrentUser'
 export { LoginPage } from './pages/LoginPage'
 export { LOGIN_PATH } from './paths'
+export { expireSession } from './session'
 export type { CurrentUser, Role } from './types'

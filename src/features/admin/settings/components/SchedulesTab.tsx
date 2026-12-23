@@ -2,7 +2,7 @@ import { Clock, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { DAY_LABELS } from '../../../../shared/format/weekdays'
 import { Alert, Button, CardHeader, EmptyState, Spinner } from '../../../../shared/ui'
-import { useOfferings } from '../../../catalog'
+import { OFFERING_CODES, useOfferings } from '../../../catalog'
 import { useSchedules } from '../hooks/useSettings'
 import { groupByWeekday } from '../scheduleGroups'
 import { NewScheduleForm } from './NewScheduleForm'
@@ -13,8 +13,12 @@ import { SettingsColumns } from './SettingsColumns'
 export function SchedulesTab() {
   const offerings = useOfferings()
   const [chosenId, setChosenId] = useState<number | null>(null)
-  const offeringId = chosenId ?? offerings.data?.[0]?.id ?? null
+  const offering = offerings.data?.find(({ id }) => id === chosenId) ?? offerings.data?.[0] ?? null
+  const offeringId = offering?.id ?? null
+  const hasFixedTime = offering?.code !== OFFERING_CODES.EXCLUSIVE
+  const isParcel = offering?.code === OFFERING_CODES.PARCEL
   const schedules = useSchedules(offeringId)
+  const hasSchedules = schedules.data !== undefined && schedules.data.length > 0
   const newSchedule = useRef<HTMLDivElement>(null)
 
   return (
@@ -23,23 +27,36 @@ export function SchedulesTab() {
       {offerings.data && offerings.data.length > 1 && offeringId !== null && (
         <OfferingSelect offerings={offerings.data} value={offeringId} onChange={setChosenId} />
       )}
-      {offeringId !== null && (
+      {isParcel && (
+        <Alert tone="info">
+          Los paquetes viajan en las salidas de Puerta a puerta. Para cambiar cuándo salen, editá
+          los horarios de ese servicio.
+        </Alert>
+      )}
+      {/* A parcel rule saved before this limit is still listed, so it can be deactivated. */}
+      {offeringId !== null && (!isParcel || hasSchedules) && (
         <SettingsColumns
           list={
             <>
               <CardHeader
-                title="Horarios por día"
-                description="Cada horario genera las salidas de ese día de la semana, con su cupo."
+                title={hasFixedTime ? 'Horarios por día' : 'Días habilitados'}
+                description={
+                  hasFixedTime
+                    ? 'Cada horario genera las salidas de ese día de la semana, con su cupo.'
+                    : 'Qué días de la semana se puede reservar un viaje. La hora la elige el cliente.'
+                }
                 actions={
                   // Below lg the form is under the whole week: this goes straight to it.
-                  <Button
-                    variant="secondary"
-                    icon={Plus}
-                    className="lg:hidden"
-                    onClick={() => newSchedule.current?.querySelector('select')?.focus()}
-                  >
-                    Nuevo horario
-                  </Button>
+                  !isParcel && (
+                    <Button
+                      variant="secondary"
+                      icon={Plus}
+                      className="lg:hidden"
+                      onClick={() => newSchedule.current?.querySelector('select')?.focus()}
+                    >
+                      {hasFixedTime ? 'Nuevo horario' : 'Habilitar un día'}
+                    </Button>
+                  )
                 }
               />
               {schedules.isPending && <Spinner label="Cargando horarios…" />}
@@ -48,7 +65,11 @@ export function SchedulesTab() {
                 <EmptyState
                   isCompact
                   icon={Clock}
-                  title="Este servicio no tiene horarios cargados."
+                  title={
+                    hasFixedTime
+                      ? 'Este servicio no tiene horarios cargados.'
+                      : 'No hay días habilitados: no se puede reservar.'
+                  }
                 />
               )}
               <div className="flex flex-col gap-4">
@@ -68,9 +89,15 @@ export function SchedulesTab() {
             </>
           }
           form={
-            <div ref={newSchedule}>
-              <NewScheduleForm key={offeringId} offeringId={offeringId} />
-            </div>
+            !isParcel && (
+              <div ref={newSchedule}>
+                <NewScheduleForm
+                  key={offeringId}
+                  offeringId={offeringId}
+                  hasFixedTime={hasFixedTime}
+                />
+              </div>
+            )
           }
         />
       )}

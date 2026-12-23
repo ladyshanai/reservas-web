@@ -1,23 +1,23 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { admin, loggedInAs, emptyDoorToDoor } from '../../test/handlers'
+import { admin, loggedInAs, emptyDashboard } from '../../test/handlers'
 import { parcelSearch } from '../../test/parcelSearch'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
 describe('admin shell', () => {
   it('shows where the admin is in the breadcrumbs', async () => {
-    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    server.use(loggedInAs(admin), emptyDashboard)
     renderApp('/admin')
 
     const crumbs = await screen.findByRole('navigation', { name: 'Ruta de navegación' })
     expect(within(crumbs).getByText('Operaciones')).toBeInTheDocument()
-    expect(within(crumbs).getByText('Puerta a puerta')).toHaveAttribute('aria-current', 'page')
+    expect(within(crumbs).getByText('Inicio')).toHaveAttribute('aria-current', 'page')
   })
 
   it('opens the menu as a drawer and closes it with Escape, giving the focus back', async () => {
-    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    server.use(loggedInAs(admin), emptyDashboard)
     const user = userEvent.setup()
     renderApp('/admin')
 
@@ -41,7 +41,7 @@ describe('admin shell', () => {
   it('closes the drawer when a section is chosen', async () => {
     server.use(
       loggedInAs(admin),
-      ...emptyDoorToDoor,
+      emptyDashboard,
       parcelSearch(() => []),
     )
     const user = userEvent.setup()
@@ -59,7 +59,7 @@ describe('admin shell', () => {
   })
 
   it('collapses the desktop menu, keeps the names of its links and remembers it', async () => {
-    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    server.use(loggedInAs(admin), emptyDashboard)
     const user = userEvent.setup()
     renderApp('/admin')
 
@@ -74,7 +74,7 @@ describe('admin shell', () => {
   })
 
   it('lets keyboard users skip to the content', async () => {
-    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    server.use(loggedInAs(admin), emptyDashboard)
     renderApp('/admin')
 
     expect(await screen.findByRole('link', { name: 'Saltar al contenido' })).toHaveAttribute(

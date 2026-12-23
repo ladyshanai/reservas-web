@@ -8,6 +8,8 @@ import { BookingListPage } from '../components/BookingListPage'
 import { ParcelTable } from '../components/ParcelTable'
 import { useParcelSearch } from '../hooks/useAdmin'
 import { useBookingFilters } from '../hooks/useBookingFilters'
+import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
+import { PARCEL_STATUS_LABELS } from '../statusLabels'
 
 const STATUSES: readonly BookingStatus[] = [
   'REQUESTED',
@@ -27,9 +29,12 @@ export function AdminParcelsPage() {
   const hasTable = useMediaQuery(TABLE_QUERY)
   // Requests waiting for a quote come first: that is Carlos's daily work.
   const filters = useBookingFilters(STATUSES, 'REQUESTED')
+  const dates = useDateRangeFilter()
   const parcels = useParcelSearch({
     text: useDebouncedValue(filters.search.trim(), SEARCH_DELAY_MS),
     status: filters.status,
+    from: dates.applied.from,
+    to: dates.applied.to,
     page: filters.page,
     size: PAGE_SIZE,
   })
@@ -43,8 +48,10 @@ export function AdminParcelsPage() {
       title="Paquetes"
       description="Pedidos de envío: cotizalos, marcá cuándo los retirás y cuándo los entregás."
       icon={Package}
-      loadingLabel="Cargando paquetes…"
-      emptyTitle="No hay paquetes."
+      itemsName="paquetes"
+      emptyHint="Cuando un cliente pida un envío, lo vas a ver acá."
+      statusLabels={PARCEL_STATUS_LABELS}
+      dates={dates}
       statuses={STATUSES}
       filters={filters}
       results={parcels.data}

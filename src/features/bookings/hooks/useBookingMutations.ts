@@ -1,13 +1,12 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createDoorToDoorBooking } from '../api/bookingsApi'
-import type { NewDoorToDoorBooking } from '../types'
+import type { CreatedBooking } from '../../../shared/booking/types'
+import type { SendBooking } from '../../../shared/booking/useBookingRequest'
+import { useCreateBooking } from '../../../shared/booking/useCreateBooking'
 import { catalogKeys } from '../../catalog'
+import type { NewDoorToDoorBooking } from '../types'
 
-/** Seats change on both success and failure (someone else may have taken them): always refresh. */
-export function useCreateDoorToDoorBooking() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (booking: NewDoorToDoorBooking) => createDoorToDoorBooking(booking),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
-  })
+/** The web and the panel send it to different endpoints. */
+export function useCreateDoorToDoorBooking(
+  createBooking: SendBooking<NewDoorToDoorBooking, CreatedBooking>,
+) {
+  return useCreateBooking(createBooking, catalogKeys.all)
 }

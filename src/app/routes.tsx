@@ -1,15 +1,19 @@
 import { Navigate, type RouteObject } from 'react-router'
 import {
+  ADMIN_DOOR_TO_DOOR_PATH,
   ADMIN_EXCLUSIVE_TRIPS_PATH,
   ADMIN_PARCELS_PATH,
   ADMIN_PATH,
   AdminExclusiveTripsPage,
   AdminShell,
   AdminParcelsPage,
+  DashboardPage,
   DoorToDoorPage,
   BLOCKED_PERIODS_PATH,
   BlockedPeriodsTab,
   RATES_PATH,
+  ContactTab,
+  CONTACT_PATH,
   RatesTab,
   SCHEDULES_PATH,
   SETTINGS_PATH,
@@ -85,7 +89,8 @@ export const routes: RouteObject[] = [
           {
             errorElement: <ErrorPage homePath={ADMIN_PATH} />,
             children: [
-              { path: ADMIN_PATH, element: <DoorToDoorPage /> },
+              { path: ADMIN_PATH, element: <DashboardPage /> },
+              { path: ADMIN_DOOR_TO_DOOR_PATH, element: <DoorToDoorPage /> },
               { path: ADMIN_PARCELS_PATH, element: <AdminParcelsPage /> },
               { path: ADMIN_EXCLUSIVE_TRIPS_PATH, element: <AdminExclusiveTripsPage /> },
               {
@@ -95,6 +100,7 @@ export const routes: RouteObject[] = [
                   { index: true, element: <Navigate to={BLOCKED_PERIODS_PATH} replace /> },
                   { path: BLOCKED_PERIODS_PATH, element: <BlockedPeriodsTab /> },
                   { path: RATES_PATH, element: <RatesTab /> },
+                  { path: CONTACT_PATH, element: <ContactTab /> },
                   { path: SCHEDULES_PATH, element: <SchedulesTab /> },
                 ],
               },

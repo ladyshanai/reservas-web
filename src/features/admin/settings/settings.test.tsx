@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { API, admin, csrfHandler, loggedInAs, problem } from '../../../test/handlers'
+import { API, admin, company, csrfHandler, loggedInAs, problem } from '../../../test/handlers'
 import { PUBLIC } from '../../../test/publicApi'
 import { renderApp } from '../../../test/renderApp'
 import { server } from '../../../test/server'
@@ -77,7 +77,8 @@ describe('blocked days', () => {
     expect(router.state.location.pathname).toBe('/admin/configuracion/bloqueos')
 
     await user.type(screen.getByLabelText('Desde'), '05/01/2099')
-    await user.type(screen.getByLabelText('Hasta'), '05/01/2099')
+    // One single day needs nothing else: the end follows the start.
+    expect(screen.getByLabelText('Hasta')).toHaveValue('05/01/2099')
     await user.type(screen.getByLabelText('Motivo'), 'Feriado')
     await user.selectOptions(screen.getByLabelText('¿Qué se bloquea?'), 'Solo Puerta a puerta')
     await user.click(screen.getByRole('button', { name: 'Bloquear días' }))
@@ -245,6 +246,16 @@ describe('rates', () => {
       /^Desde el 01\/03\/2099\$\s35\.000$/,
     )
 
+    await user.click(screen.getByRole('button', { name: 'Ver historial' }))
+    const history = await screen.findByRole('dialog', { name: 'Historial de precios' })
+    expect(
+      within(history)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell').at(-1)?.textContent),
+    ).toEqual(['Programado', 'Vigente'])
+    await user.click(within(history).getByRole('button', { name: 'Cerrar' }))
+
     await user.type(screen.getByLabelText('Precio por lugar'), '40.000,50')
     await user.clear(screen.getByLabelText('Vale desde'))
     await user.type(screen.getByLabelText('Vale desde'), '01/06/2099')
@@ -329,11 +340,17 @@ describe('schedules', () => {
     active: true,
   }
 
-  it('changes the time and lists the customers to tell', async () => {
+  const bookings = (...found: (typeof affectedAna)[]) =>
+    http.get(`${API}/admin/schedules/11/affected-bookings`, () => HttpResponse.json(found))
+
+  it('changes the time after showing who it touches, and lists the customers to tell', async () => {
     let sentBody: unknown
+    let puts = 0
     server.use(
+      bookings(affectedAna),
       http.get(`${API}/admin/offerings/1/schedules`, () => HttpResponse.json([monday])),
       http.put(`${API}/admin/schedules/11`, async ({ request }) => {
+        puts += 1
         sentBody = await request.json()
         return HttpResponse.json({
           schedule: { ...monday, departureTime: '04:00:00' },
@@ -354,7 +371,24 @@ describe('schedules', () => {
     await user.type(time, '04:00')
     await user.click(within(item).getByRole('button', { name: 'Guardar cambios' }))
 
-    expect(await within(item).findByText(/Avisales a estos clientes/)).toBeInTheDocument()
+    let dialog = await screen.findByRole('dialog', { name: '¿Cambiar este horario?' })
+    expect(await within(dialog).findByText('Hay 1 reserva en sus próximas salidas')).toBeVisible()
+    expect(within(dialog).getByText(/Ana Pérez/)).toBeInTheDocument()
+    expect(within(dialog).getByText('03:00 · Rojas a Capital')).toBeInTheDocument()
+    expect(within(dialog).getByText('04:00 · Rojas a Capital')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Volver' }))
+    expect(puts).toBe(0)
+    expect(time).toHaveValue('04:00')
+
+    await user.click(within(item).getByRole('button', { name: 'Guardar cambios' }))
+    dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: 'Sí, cambiar' })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    await user.dblClick(confirm)
+
+    expect(await within(item).findByText(/Horario guardado. Avisales/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(puts).toBe(1)
     expect(sentBody).toEqual({ departureTime: '04:00', route: 'Rojas a Capital', capacity: 4 })
   })
 
@@ -414,19 +448,61 @@ describe('schedules', () => {
     renderApp('/admin/configuracion/horarios')
 
     await user.click(await screen.findByRole('button', { name: 'Viaje exclusivo' }))
-    expect(await screen.findByText('Este servicio no tiene horarios cargados.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No hay días habilitados: no se puede reservar.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByLabelText('Hora de salida')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Recorrido')).not.toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Día'), 'Martes')
-    await user.type(screen.getByLabelText('Cupo'), '4')
-    await user.click(screen.getByRole('button', { name: 'Agregar horario' }))
+    await user.type(screen.getByLabelText('Máximo de pasajeros'), '4')
+    await user.click(screen.getByRole('button', { name: 'Habilitar día' }))
 
-    expect(await screen.findByText(/Horario agregado/)).toBeInTheDocument()
+    expect(await screen.findByText(/Día habilitado/)).toBeInTheDocument()
     expect(sentBody).toEqual({ dayOfWeek: 2, capacity: 4 })
+  })
+
+  it('sends parcels to the schedules of the departures they travel on', async () => {
+    server.use(
+      http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor, parcels])),
+      http.get(`${API}/admin/offerings/1/schedules`, () => HttpResponse.json([monday])),
+      http.get(`${API}/admin/offerings/2/schedules`, () => HttpResponse.json([])),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/horarios')
+
+    await user.click(await screen.findByRole('button', { name: 'Paquetería' }))
+
+    expect(screen.getByText(/viajan en las salidas de Puerta a puerta/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agregar horario' })).not.toBeInTheDocument()
+  })
+
+  it('still lets the change be made when the bookings cannot be checked, and shows its error', async () => {
+    server.use(
+      http.get(`${API}/admin/schedules/11/affected-bookings`, () => problem(500, 'Falló')),
+      http.get(`${API}/admin/offerings/1/schedules`, () => HttpResponse.json([monday])),
+      http.put(`${API}/admin/schedules/11`, () => problem(409, 'Ya existe ese horario.')),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/horarios')
+
+    const item = await screen.findByRole('listitem', { name: /Lunes/ })
+    await user.click(within(item).getByRole('button', { name: 'Editar' }))
+    await user.type(within(item).getByLabelText('Recorrido'), ' Federal')
+    await user.click(within(item).getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByText(/No pudimos revisar si hay reservas/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sí, cambiar' }))
+
+    expect(await within(item).findByText('Ya existe ese horario.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('deactivates a schedule after confirming', async () => {
     let active = true
     server.use(
+      bookings(),
       http.get(`${API}/admin/offerings/1/schedules`, () =>
         HttpResponse.json([{ ...monday, active }]),
       ),
@@ -440,6 +516,7 @@ describe('schedules', () => {
     renderApp('/admin/configuracion/horarios')
 
     await user.click(await screen.findByRole('button', { name: 'Desactivar' }))
+    expect(await screen.findByText('No hay reservas en sus próximas salidas.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sí, desactivar' }))
 
     expect(await screen.findByText('Inactivo')).toBeInTheDocument()
@@ -459,7 +536,77 @@ describe('schedules', () => {
 
     await user.selectOptions(await screen.findByLabelText('Día'), 'Lunes')
     await user.click(screen.getByRole('button', { name: 'Agregar horario' }))
+    expect(await screen.findByText('Indicá una hora válida')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Hora de salida'), '03:00')
+    await user.type(screen.getByLabelText('Cupo'), '4')
+    await user.click(screen.getByRole('button', { name: 'Agregar horario' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ese horario ya existe')
+  })
+})
+
+describe('contact', () => {
+  const openContact = async (saved: { whatsapp: string | null; email: string | null }) => {
+    const sent: unknown[] = []
+    server.use(
+      http.get(`${API}/admin/company/contact`, () => HttpResponse.json(saved)),
+      http.put(`${API}/admin/company/contact`, async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ whatsapp: '2475408616', email: null })
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/contacto')
+    return { user, sent, whatsapp: await screen.findByLabelText('WhatsApp') }
+  }
+
+  it('saves the contact and shows it as it was stored', async () => {
+    const { user, sent, whatsapp } = await openContact({ whatsapp: null, email: 'viejo@cs.com' })
+    expect(screen.getByLabelText('Email')).toHaveValue('viejo@cs.com')
+
+    await user.type(whatsapp, '02475 15 408616')
+    await user.clear(screen.getByLabelText('Email'))
+    await user.dblClick(screen.getByRole('button', { name: 'Guardar contacto' }))
+
+    expect(await screen.findByText('Contacto guardado')).toBeInTheDocument()
+    expect(sent).toEqual([{ whatsapp: '02475 15 408616', email: '' }])
+    expect(whatsapp).toHaveValue('2475408616')
+  })
+
+  it('does not send a phone or an email nobody could use', async () => {
+    const { user, sent, whatsapp } = await openContact({ whatsapp: null, email: null })
+
+    await user.type(whatsapp, '408616')
+    await user.type(screen.getByLabelText('Email'), 'hola')
+    await user.click(screen.getByRole('button', { name: 'Guardar contacto' }))
+
+    expect(await screen.findByText(/Ingresá un celular de Argentina/)).toBeInTheDocument()
+    expect(screen.getByText('El email no es válido')).toBeInTheDocument()
+    expect(sent).toEqual([])
+  })
+
+  it('is shown to visitors at the bottom of the website, only when published', async () => {
+    server.use(
+      http.get(PUBLIC, () =>
+        HttpResponse.json({ ...company, whatsapp: '2475408616', email: 'hola@cs.com' }),
+      ),
+      ...asAdmin,
+    )
+    renderApp('/')
+
+    expect(await screen.findByRole('link', { name: 'WhatsApp 2475408616' })).toHaveAttribute(
+      'href',
+      'https://wa.me/5492475408616',
+    )
+    expect(screen.getByRole('link', { name: 'hola@cs.com' })).toBeInTheDocument()
+  })
+
+  it('shows nothing to visitors when there is no contact', async () => {
+    renderApp('/')
+
+    expect(await screen.findByText(`Reservas online de ${company.name}.`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument()
   })
 })

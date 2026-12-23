@@ -78,6 +78,12 @@ export function toNationalPhone(phone: string): string | null {
   return NATIONAL_NUMBER.test(digits) ? digits : null
 }
 
+/** Opens a WhatsApp chat: +54 9 before the area code, as Argentine mobiles need. Null if it is not one. */
+export function whatsappUrl(phone: string): string | null {
+  const national = toNationalPhone(phone)
+  return national && `https://wa.me/549${national}`
+}
+
 function withoutPrefix(digits: string, prefix: string): string {
   return digits.startsWith(prefix) ? digits.slice(prefix.length) : digits
 }

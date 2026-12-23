@@ -16,6 +16,15 @@ export interface ListedBooking extends SearchableBooking {
   readonly status: BookingStatus
 }
 
+/** How many of the items each status has. */
+export function countStatuses(statuses: readonly BookingStatus[]): StatusCounts {
+  const counts: Partial<Record<BookingStatus, number>> = {}
+  for (const status of statuses) {
+    counts[status] = (counts[status] ?? 0) + 1
+  }
+  return counts
+}
+
 /** Searches and filters a list that is already whole in the browser. */
 export function filterBookings<T>(
   all: readonly T[],
@@ -23,11 +32,7 @@ export function filterBookings<T>(
   { status, search }: { readonly status: BookingStatus | null; readonly search: string },
 ): BookingResults<T> {
   const found = all.filter((item) => matchesSearch(bookingOf(item), search))
-  const countByStatus: Partial<Record<BookingStatus, number>> = {}
-  for (const item of found) {
-    const itemStatus = bookingOf(item).status
-    countByStatus[itemStatus] = (countByStatus[itemStatus] ?? 0) + 1
-  }
+  const countByStatus = countStatuses(found.map((item) => bookingOf(item).status))
   const items = found.filter((item) => status === null || bookingOf(item).status === status)
   return { items, total: items.length, countByStatus }
 }

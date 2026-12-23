@@ -38,6 +38,9 @@ function booking(bookingId: number, departureTime: string, route: string): DoorT
     originAddress: 'San Martín 123',
     destinationAddress: 'Aeroparque',
     flightCode: null,
+    appliedPrice: 15000,
+    paymentDueAt: null,
+    payment: null,
   }
 }
 

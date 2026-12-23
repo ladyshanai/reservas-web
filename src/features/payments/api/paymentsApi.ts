@@ -7,10 +7,10 @@ function bookingPath(code: string, path: string): string {
 }
 
 /** The phone proves the booking is the customer's; it goes in the body, never in the URL. */
-export function startCheckout({ code, phone }: BookingAccess): Promise<Checkout> {
+export function startCheckout({ code, phone }: BookingAccess, email?: string): Promise<Checkout> {
   return apiRequest<Checkout>(bookingPath(code, '/checkouts'), {
     method: 'POST',
-    body: { phone },
+    body: { phone, email },
   })
 }
 

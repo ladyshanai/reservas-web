@@ -27,7 +27,7 @@ export function ParcelQuotePanel({ parcel, focusesPrice }: ParcelQuotePanelProps
       <div className="flex sm:justify-end">
         <ConfirmButton
           label="Rechazar pedido"
-          question="¿Seguro que querés rechazar este pedido?"
+          question="¿Rechazar este pedido? No se puede deshacer: el cliente tendría que pedirlo de nuevo."
           confirmLabel="Sí, rechazar"
           variant="danger-ghost"
           isLoading={changeStatus.isPending}

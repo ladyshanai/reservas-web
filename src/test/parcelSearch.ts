@@ -12,7 +12,11 @@ export function parcelSearch(
     const search = await request.json()
     onSearch?.(search)
     const { items, total, countByStatus } = filterBookings(
-      parcels(),
+      parcels().filter(
+        ({ parcel: { date } }) =>
+          (search.from === null || date >= search.from) &&
+          (search.to === null || date <= search.to),
+      ),
       ({ customer, parcel }) => ({ ...parcel, customer }),
       { status: search.status, search: search.text },
     )

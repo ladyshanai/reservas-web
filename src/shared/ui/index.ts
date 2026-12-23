@@ -21,6 +21,7 @@ export {
   type MonthCalendarProps,
 } from './MonthCalendar'
 export { NavTabs, type NavTab, type NavTabsProps } from './NavTabs'
+export { PasswordField, type PasswordFieldProps } from './PasswordField'
 export { PageHeader, type PageHeaderProps } from './PageHeader'
 export { Pagination, type PaginationProps } from './Pagination'
 export { RadioGroupField, type RadioGroupFieldProps, type RadioOption } from './RadioGroupField'

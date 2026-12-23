@@ -3,7 +3,8 @@ import { adminBreadcrumbs } from './navigation'
 
 describe('adminBreadcrumbs', () => {
   it('names the group and the section', () => {
-    expect(adminBreadcrumbs('/admin')).toEqual([
+    expect(adminBreadcrumbs('/admin')).toEqual([{ label: 'Operaciones' }, { label: 'Inicio' }])
+    expect(adminBreadcrumbs('/admin/puerta-a-puerta')).toEqual([
       { label: 'Operaciones' },
       { label: 'Puerta a puerta' },
     ])

@@ -4,14 +4,15 @@ import { classNames } from '../../../../shared/ui/classNames'
 
 export interface SettingsColumnsProps {
   readonly list: ReactNode
-  readonly form: ReactNode
+  /** Left out when there is nothing to add here. */
+  readonly form?: ReactNode
   /** The form before the list (at the left, and on top on phones), when loading is the main task. */
   readonly isFormFirst?: boolean
 }
 
 /** What is loaded in one column and the form to add more in the other; one under the other below lg. */
 export function SettingsColumns({ list, form, isFormFirst = false }: SettingsColumnsProps) {
-  const formCard = <Card className="lg:sticky lg:top-18">{form}</Card>
+  const formCard = form && <Card className="lg:sticky lg:top-18">{form}</Card>
   return (
     <div
       className={classNames(

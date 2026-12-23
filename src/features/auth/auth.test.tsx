@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -7,7 +7,7 @@ import {
   admin,
   anonymous,
   csrfHandler,
-  emptyDoorToDoor,
+  emptyDashboard,
   loggedInAs,
   problem,
 } from '../../test/handlers'
@@ -30,7 +30,7 @@ describe('authentication', () => {
     server.use(
       anonymous,
       csrfHandler,
-      ...emptyDoorToDoor,
+      emptyDashboard,
       http.post(`${API}/sessions`, async ({ request }) => {
         loginBody = await request.json()
         csrfHeader = request.headers.get('X-XSRF-TOKEN')
@@ -72,6 +72,24 @@ describe('authentication', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Teléfono o contraseña incorrectos.')
   })
 
+  it('shows and hides the password without sending the form', async () => {
+    server.use(anonymous)
+    const user = userEvent.setup()
+    renderApp('/admin/ingresar')
+
+    const password = await screen.findByLabelText('Contraseña')
+    await user.type(password, 'secret-pass')
+    expect(password).toHaveAttribute('type', 'password')
+    expect(password).toHaveAttribute('autocomplete', 'current-password')
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar contraseña' }))
+    expect(password).toHaveAttribute('type', 'text')
+    expect(password).toHaveValue('secret-pass')
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar contraseña' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
   it('validates the form before calling the backend', async () => {
     server.use(anonymous)
     const user = userEvent.setup()
@@ -88,7 +106,7 @@ describe('authentication', () => {
       anonymous,
       csrfHandler,
       http.post(`${API}/sessions`, () => HttpResponse.json(admin, { status: 201 })),
-      ...emptyDoorToDoor,
+      emptyDashboard,
     )
     const user = userEvent.setup()
     const { router } = renderApp('/admin/ingresar')
@@ -106,7 +124,7 @@ describe('authentication', () => {
   })
 
   it('sends an admin who opens the login page straight to the panel', async () => {
-    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    server.use(loggedInAs(admin), emptyDashboard)
 
     const { router } = renderApp('/admin/ingresar')
 
@@ -136,7 +154,7 @@ describe('authentication', () => {
   })
 
   it('closes the user menu with Escape or a click outside', async () => {
-    server.use(loggedInAs(admin), ...emptyDoorToDoor)
+    server.use(loggedInAs(admin), emptyDashboard)
     const user = userEvent.setup()
     renderApp('/admin')
 
@@ -146,8 +164,99 @@ describe('authentication', () => {
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
 
     await user.click(userButton)
-    await user.click(screen.getByRole('heading', { name: 'Puerta a puerta', level: 1 }))
+    await user.click(screen.getByRole('heading', { name: 'Hola, Carlos', level: 1 }))
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
+  })
+
+  it('goes to the login page when the session expired, and back after logging in', async () => {
+    let isExpired = true
+    server.use(
+      loggedInAs(admin),
+      csrfHandler,
+      http.get(`${API}/admin/blocked-periods`, () =>
+        isExpired ? problem(401, 'Iniciá sesión para continuar.') : HttpResponse.json([]),
+      ),
+      http.get(`${API}/public/companies/test-company/offerings`, () => HttpResponse.json([])),
+      http.post(`${API}/sessions`, () => {
+        isExpired = false
+        return HttpResponse.json(admin, { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    const { router } = renderApp('/admin/configuracion/bloqueos')
+
+    expect(await screen.findByText(/Tu sesión venció/)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/ingresar')
+
+    await user.type(screen.getByLabelText('Teléfono'), '2474 123456')
+    await user.type(screen.getByLabelText('Contraseña'), 'secret-pass')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Configuración' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/configuracion/bloqueos')
+  })
+
+  describe('password change', () => {
+    async function openDialog() {
+      const user = userEvent.setup()
+      renderApp('/admin')
+      await user.click(await screen.findByRole('button', { name: 'Usuario: Carlos' }))
+      await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+      const dialog = within(await screen.findByRole('dialog', { name: 'Cambiar contraseña' }))
+      const fill = async (current: string, next: string, repeated: string) => {
+        await user.type(dialog.getByLabelText('Contraseña actual'), current)
+        await user.type(dialog.getByLabelText('Contraseña nueva'), next)
+        await user.type(dialog.getByLabelText('Repetir contraseña nueva'), repeated)
+        await user.click(dialog.getByRole('button', { name: 'Cambiar contraseña' }))
+      }
+      return { dialog, fill }
+    }
+
+    it('sends the current and the new password, closes and says so', async () => {
+      let sent: unknown
+      server.use(
+        loggedInAs(admin),
+        csrfHandler,
+        emptyDashboard,
+        http.put(`${API}/users/me/password`, async ({ request }) => {
+          sent = await request.json()
+          return new HttpResponse(null, { status: 204 })
+        }),
+      )
+      const { fill } = await openDialog()
+      await fill('la-de-antes', 'una frase larga', 'una frase larga')
+
+      expect(await screen.findByText('Contraseña cambiada')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(sent).toEqual({ currentPassword: 'la-de-antes', newPassword: 'una frase larga' })
+      expect(screen.getByRole('button', { name: 'Usuario: Carlos' })).toHaveFocus()
+    })
+
+    it('checks the new password before sending it', async () => {
+      server.use(loggedInAs(admin), emptyDashboard)
+      const { dialog, fill } = await openDialog()
+      await fill('la-de-antes', 'corta', 'otra')
+
+      expect(await dialog.findByText('Usá al menos 10 caracteres')).toBeInTheDocument()
+      expect(dialog.getByText('Las contraseñas no coinciden')).toBeInTheDocument()
+    })
+
+    it('shows under its field that the current password is wrong, without leaving the panel', async () => {
+      const message = 'La contraseña actual no es correcta.'
+      server.use(
+        loggedInAs(admin),
+        csrfHandler,
+        emptyDashboard,
+        http.put(`${API}/users/me/password`, () =>
+          problem(422, message, { errors: { currentPassword: message } }),
+        ),
+      )
+      const { dialog, fill } = await openDialog()
+      await fill('equivocada', 'una frase larga', 'una frase larga')
+
+      expect(await dialog.findByText(message)).toBeInTheDocument()
+      expect(dialog.getByLabelText('Contraseña actual')).toBeInvalid()
+    })
   })
 
   it('logs out and returns to the login page', async () => {
@@ -156,7 +265,7 @@ describe('authentication', () => {
       http.get(`${API}/users/me`, () =>
         loggedOut ? problem(401, 'Iniciá sesión para continuar.') : HttpResponse.json(admin),
       ),
-      ...emptyDoorToDoor,
+      emptyDashboard,
       csrfHandler,
       http.delete(`${API}/sessions/current`, () => {
         loggedOut = true

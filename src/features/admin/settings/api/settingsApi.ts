@@ -3,6 +3,7 @@ import type { AffectedBooking } from '../../types'
 import type {
   BlockedDays,
   BlockedPeriod,
+  CompanyContact,
   DayOfWeek,
   NewBlockedPeriod,
   Rate,
@@ -70,6 +71,16 @@ export function createSchedule(
   })
 }
 
+/** Active bookings on the future departures of the rule. Changes nothing. */
+export function getScheduleBookings(
+  scheduleId: number,
+  signal?: AbortSignal,
+): Promise<AffectedBooking[]> {
+  return apiRequest<AffectedBooking[]>(`${BASE}/schedules/${scheduleId}/affected-bookings`, {
+    signal,
+  })
+}
+
 /** Moves every future departure of the rule; answers with the customers to tell. */
 export function updateSchedule(
   scheduleId: number,
@@ -86,4 +97,18 @@ export function setScheduleActive(scheduleId: number, active: boolean): Promise<
     method: 'PATCH',
     body: { active },
   })
+}
+
+// ---------------------------------------------------------------- contact
+
+export function getCompanyContact(signal?: AbortSignal): Promise<CompanyContact> {
+  return apiRequest<CompanyContact>(`${BASE}/company/contact`, { signal })
+}
+
+/** Replaces both; an empty one stops being shown. */
+export function updateCompanyContact(contact: {
+  readonly whatsapp: string
+  readonly email: string
+}): Promise<CompanyContact> {
+  return apiRequest<CompanyContact>(`${BASE}/company/contact`, { method: 'PUT', body: contact })
 }

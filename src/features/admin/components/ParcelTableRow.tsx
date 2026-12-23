@@ -6,9 +6,11 @@ import { formatMoney } from '../../../shared/format/money'
 import { Button } from '../../../shared/ui'
 import { classNames } from '../../../shared/ui/classNames'
 import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../../parcels'
-import { isQuotable } from '../parcelSteps'
+import { isQuotable, parcelWaitingFor } from '../parcelSteps'
+import { PARCEL_STATUS_LABELS } from '../statusLabels'
 import type { AdminParcel } from '../types'
 import { BookingCode } from './BookingCode'
+import { CancelParcelButton } from './CancelParcelButton'
 import { ContactLinks } from './ContactLinks'
 import { ParcelContacts } from './ParcelContacts'
 import { ParcelPhotos } from './ParcelPhotos'
@@ -25,6 +27,7 @@ export function ParcelTableRow({ item }: { readonly item: AdminParcel }) {
   const [openFor, setOpenFor] = useState<OpenFor | null>(null)
   const detailId = useId()
   const isOpen = openFor !== null
+  const waitingFor = parcelWaitingFor(parcel.status)
   const canQuote = isQuotable(parcel.status)
 
   return (
@@ -57,10 +60,11 @@ export function ParcelTableRow({ item }: { readonly item: AdminParcel }) {
         </td>
         <td className={CELL_CLASSES}>
           <div className="flex flex-col items-start gap-1.5">
-            <StatusBadge status={parcel.status} />
+            <StatusBadge status={parcel.status} labels={PARCEL_STATUS_LABELS.one} />
             {parcel.quotedPrice !== null && (
               <span className="text-base font-semibold">{formatMoney(parcel.quotedPrice)}</span>
             )}
+            {waitingFor && <span className="text-xs text-ink-muted">{waitingFor}</span>}
           </div>
         </td>
         <td className={CELL_CLASSES}>
@@ -107,6 +111,9 @@ export function ParcelTableRow({ item }: { readonly item: AdminParcel }) {
                   </p>
                 )}
                 <ParcelPhotos parcelId={parcel.id} photoIds={parcel.photoIds} />
+              </div>
+              <div className="flex justify-end empty:hidden">
+                <CancelParcelButton parcel={parcel} />
               </div>
               {canQuote && (
                 <ParcelQuotePanel

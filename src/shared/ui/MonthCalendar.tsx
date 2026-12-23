@@ -56,7 +56,7 @@ export interface DayMark {
 const MARK_STYLES: Record<DayMark['shape'], string> = {
   dot: 'size-1.5 bg-brand',
   ring: 'size-1.5 border border-ink-muted',
-  dash: 'h-1 w-3.5 bg-warning',
+  dash: 'h-1 w-3.5 bg-danger',
 }
 
 export function DayMarkIcon({ shape }: { readonly shape: DayMark['shape'] }) {

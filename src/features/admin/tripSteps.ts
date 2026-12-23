@@ -9,3 +9,10 @@ export function isOldRequest(status: BookingStatus): boolean {
 export function hasTripActions(status: BookingStatus): boolean {
   return status === 'CONFIRMED' || isOldRequest(status)
 }
+
+/** What is missing when the next step is not the company's; undefined otherwise. */
+export function tripWaitingFor(status: BookingStatus): string | undefined {
+  return status === 'PENDING_PAYMENT'
+    ? 'Falta que el cliente pague. Si no paga a tiempo, el día se libera.'
+    : undefined
+}

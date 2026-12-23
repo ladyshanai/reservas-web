@@ -1,6 +1,6 @@
-import { CalendarClock, Inbox } from 'lucide-react'
-import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { CalendarClock, CalendarPlus, Inbox } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
 import type { BookingStatus } from '../../../shared/booking/bookingStatus'
 import { formatWeekdayDate } from '../../../shared/format/dates'
 import { useToday } from '../../../shared/hooks/useToday'
@@ -9,9 +9,13 @@ import { DayDeparturesDialog } from '../components/DayDeparturesDialog'
 import { DaySummary } from '../components/DaySummary'
 import { DepartureGroup } from '../components/DepartureGroup'
 import { DoorToDoorCalendar } from '../components/DoorToDoorCalendar'
-import { StatusFilter } from '../components/StatusFilter'
+import { NewBookingDialog } from '../components/NewBookingDialog'
+import { StatusTabs } from '../components/StatusTabs'
+import { countStatuses } from '../bookingResults'
 import { groupByDeparture } from '../departures'
 import { useAgenda, useDoorToDoorBookings } from '../hooks/useAdmin'
+import { DATE_PARAM } from '../links'
+import { BOOKING_TAB_LABELS } from '../statusLabels'
 import { parseStatusParam, STATUS_PARAM, toStatusParam } from '../statusParam'
 
 /** Statuses a door-to-door booking goes through. */
@@ -26,21 +30,31 @@ const STATUSES: readonly BookingStatus[] = [
 const DEFAULT_STATUS: BookingStatus = 'CONFIRMED'
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
-/** The day lives in the URL (?fecha=2026-12-14), like the status: reload and back keep them. */
-const DATE_PARAM = 'fecha'
 
+/** Day and status live in the URL (?fecha=2026-12-14): reload and back keep them. */
 export function DoorToDoorPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { hash } = useLocation()
   const [isDeparturesOpen, setDeparturesOpen] = useState(false)
+  const [isNewBookingOpen, setNewBookingOpen] = useState(false)
   const today = useToday()
   const requestedDate = searchParams.get(DATE_PARAM) ?? ''
   const date = ISO_DATE.test(requestedDate) ? requestedDate : today
   const status = parseStatusParam(searchParams.get(STATUS_PARAM), STATUSES, DEFAULT_STATUS)
-  const bookings = useDoorToDoorBookings(date, status)
+  const bookings = useDoorToDoorBookings(date)
   // Only adds occupancy and departures without bookings: if it fails, the bookings still show.
   const agenda = useAgenda(date)
-  const departures = groupByDeparture(bookings.data ?? [], agenda.data?.slots ?? [])
+  const shownBookings = (bookings.data ?? []).filter(
+    (booking) => status === null || booking.status === status,
+  )
+  const departures = groupByDeparture(shownBookings, agenda.data?.slots ?? [])
   const isLoading = bookings.isPending || (agenda.isPending && departures.length === 0)
+
+  // A link may point to one departure of the day; it only exists once everything arrived.
+  const target = isLoading ? '' : hash.slice(1)
+  useEffect(() => {
+    if (target) document.getElementById(target)?.scrollIntoView()
+  }, [target])
 
   const update = (nextDate: string, nextStatus: BookingStatus | null) =>
     setSearchParams({ [DATE_PARAM]: nextDate, [STATUS_PARAM]: toStatusParam(nextStatus) })
@@ -51,6 +65,11 @@ export function DoorToDoorPage() {
         isCompact
         title="Puerta a puerta"
         description="Elegí un día para ver quién viaja y dónde buscarlo."
+        actions={
+          <Button icon={CalendarPlus} onClick={() => setNewBookingOpen(true)}>
+            Nueva reserva
+          </Button>
+        }
       />
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -65,18 +84,13 @@ export function DoorToDoorPage() {
         </div>
 
         <section aria-labelledby="door-to-door-day" className="flex min-w-0 flex-col gap-4">
-          <h2
-            id="door-to-door-day"
-            className="text-lg font-semibold tracking-tight text-ink first-letter:uppercase"
-          >
-            {formatWeekdayDate(date)}
-          </h2>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <StatusFilter
-              statuses={STATUSES}
-              value={status}
-              onChange={(nextStatus) => update(date, nextStatus)}
-            />
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <h2
+              id="door-to-door-day"
+              className="text-lg font-semibold tracking-tight text-ink first-letter:uppercase"
+            >
+              {formatWeekdayDate(date)}
+            </h2>
             <Button
               variant="secondary"
               icon={CalendarClock}
@@ -88,6 +102,14 @@ export function DoorToDoorPage() {
           </div>
 
           {agenda.data && agenda.data.slots.length > 0 && <DaySummary slots={agenda.data.slots} />}
+
+          <StatusTabs
+            statuses={STATUSES}
+            labels={BOOKING_TAB_LABELS}
+            counts={bookings.data && countStatuses(bookings.data.map((booking) => booking.status))}
+            value={status}
+            onChange={(nextStatus) => update(date, nextStatus)}
+          />
 
           {isLoading && <Spinner label="Cargando reservas…" />}
           {bookings.isError && <Alert tone="error">{bookings.error.message}</Alert>}
@@ -115,6 +137,15 @@ export function DoorToDoorPage() {
         </section>
       </div>
 
+      <NewBookingDialog
+        initialDate={date < today ? null : date}
+        isOpen={isNewBookingOpen}
+        onClose={() => setNewBookingOpen(false)}
+        onShowDay={(day) => {
+          setNewBookingOpen(false)
+          update(day, 'PENDING_PAYMENT')
+        }}
+      />
       <DayDeparturesDialog
         date={date}
         isOpen={isDeparturesOpen}

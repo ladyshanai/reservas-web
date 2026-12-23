@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { csrfHandler, problem } from '../../test/handlers'
 import {
@@ -140,6 +140,35 @@ describe('exclusive trip request', () => {
       destinationAddress: 'Ezeiza',
       customer: SENT_CUSTOMER,
     })
+  })
+
+  it('shows the booking code although the day is no longer free and the calendar is slow', async () => {
+    let isBooked = false
+    server.use(
+      http.post(`${PUBLIC}/exclusive-trips`, () => {
+        isBooked = true
+        return HttpResponse.json(created('EXCLUSIVE_TRIP', { offeringName: 'Viaje exclusivo' }), {
+          status: 201,
+        })
+      }),
+      http.get(`${PUBLIC}/exclusive-trips/available-days`, () =>
+        HttpResponse.json(isBooked ? days.slice(1) : days),
+      ),
+      http.get(`${PUBLIC}/exclusive-trips/calendar`, async () => {
+        if (isBooked) await delay(400)
+        return HttpResponse.json(calendarDays(['2026-12-15', '2026-12-17'], []))
+      }),
+      ...catalog(),
+    )
+    const user = userEvent.setup()
+    renderApp('/viaje-exclusivo')
+
+    await openDay(user, 'martes 15 de diciembre')
+    await screen.findByLabelText('Horario deseado')
+    await fillTripForm(user)
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
+
+    expect(await screen.findByLabelText('Código de reserva')).toHaveTextContent('33YM ZCEX')
   })
 
   it('uses the price in force on the chosen day', async () => {

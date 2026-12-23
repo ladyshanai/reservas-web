@@ -1,8 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
-import { API, admin, csrfHandler, emptyDoorToDoor, loggedInAs, problem } from '../../test/handlers'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  API,
+  admin,
+  csrfHandler,
+  emptyDashboard,
+  emptyDoorToDoor,
+  loggedInAs,
+  problem,
+} from '../../test/handlers'
 import { parcelSearch } from '../../test/parcelSearch'
 import { calendarDays, freezeToday, PUBLIC } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
@@ -14,6 +22,7 @@ import type {
   AdminExclusiveTrip,
   AdminParcel,
   AgendaSlot,
+  BookingPayment,
   DoorToDoorBooking,
   ParcelSearch,
 } from './types'
@@ -49,9 +58,13 @@ function parcel(overrides: Partial<Parcel> = {}): AdminParcel {
   }
 }
 
-function trip(overrides: Partial<ExclusiveTrip> = {}): AdminExclusiveTrip {
+function trip(
+  overrides: Partial<ExclusiveTrip> = {},
+  payment: BookingPayment | null = null,
+): AdminExclusiveTrip {
   return {
     customer: ana,
+    payment,
     trip: {
       id: 5,
       bookingId: 50,
@@ -102,6 +115,9 @@ function doorToDoorBooking(overrides: Partial<DoorToDoorBooking> = {}): DoorToDo
     originAddress: 'San Martín 123',
     destinationAddress: 'Aeroparque',
     flightCode: 'AR1234',
+    appliedPrice: 30000,
+    paymentDueAt: null,
+    payment: null,
     ...overrides,
   }
 }
@@ -126,24 +142,27 @@ describe('admin door to door', () => {
     server.use(
       http.get(`${API}/admin/door-to-door-bookings`, ({ request }) => {
         const params = new URL(request.url).searchParams
-        requests.push(`${params.get('date')} ${params.get('status')}`)
+        requests.push(params.toString())
         return HttpResponse.json(params.get('date') === '2026-12-14' ? [doorToDoorBooking()] : [])
       }),
       ...emptyDoorToDoor,
       ...asAdmin,
     )
     const user = userEvent.setup()
-    const { router } = renderApp('/admin?fecha=2026-12-14')
+    const { router } = renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
 
     expect(await screen.findByRole('heading', { name: 'Puerta a puerta', level: 1 })).toBeVisible()
     expect(screen.getByRole('button', { name: 'lunes 14 de diciembre' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(screen.getByLabelText('Estado')).toHaveValue('CONFIRMED')
     const booking = await screen.findByRole('article', {
       name: '03:00 · Rojas a Capital · Ana Pérez',
     })
+    expect(screen.getByRole('button', { name: 'Confirmadas 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(within(booking).getByText('Confirmada')).toBeInTheDocument()
     expect(within(booking).getByRole('link', { name: '2474 111222' })).toHaveAttribute(
       'href',
@@ -160,40 +179,50 @@ describe('admin door to door', () => {
 
     expect(await screen.findByText('No hay salidas este día.')).toBeVisible()
     expect(router.state.location.search).toBe('?fecha=2026-12-15&estado=CONFIRMED')
-    expect(requests).toEqual(['2026-12-14 CONFIRMED', '2026-12-15 CONFIRMED'])
+    expect(requests).toEqual(['date=2026-12-14', 'date=2026-12-15'])
   })
 
-  it('filters by status and asks for every status with "Todos"', async () => {
-    const statuses: (string | null)[] = []
+  it('counts every status of the day and filters without asking again', async () => {
+    let requests = 0
     server.use(
-      http.get(`${API}/admin/door-to-door-bookings`, ({ request }) => {
-        const status = new URL(request.url).searchParams.get('status')
-        statuses.push(status)
-        return HttpResponse.json(
-          status === 'CANCELLED' ? [doorToDoorBooking({ status: 'CANCELLED' })] : [],
-        )
+      http.get(`${API}/admin/door-to-door-bookings`, () => {
+        requests += 1
+        return HttpResponse.json([
+          doorToDoorBooking(),
+          doorToDoorBooking({ bookingId: 99, bookingCode: '66CANCEL', status: 'CANCELLED' }),
+        ])
       }),
       ...emptyDoorToDoor,
       ...asAdmin,
     )
     const user = userEvent.setup()
-    const { router } = renderApp('/admin?fecha=2026-12-14')
+    const { router } = renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
 
-    await user.selectOptions(await screen.findByLabelText('Estado'), 'Cancelada')
+    expect(await screen.findByRole('button', { name: 'Confirmadas 1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(await screen.findAllByRole('article')).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Canceladas 1' }))
     const booking = await screen.findByRole('article')
     expect(within(booking).getByText('Cancelada')).toBeInTheDocument()
 
-    await user.selectOptions(screen.getByLabelText('Estado'), 'Todos')
-    await waitFor(() => expect(statuses).toEqual(['CONFIRMED', 'CANCELLED', null]))
+    await user.click(screen.getByRole('button', { name: 'Todos 2' }))
+    expect(screen.getAllByRole('article')).toHaveLength(2)
     expect(router.state.location.search).toBe('?fecha=2026-12-14&estado=todos')
+    expect(requests).toBe(1)
   })
 
   it('ignores an unknown status in the URL and moves through months', async () => {
     server.use(...emptyDoorToDoor, ...asAdmin)
     const user = userEvent.setup()
-    renderApp('/admin?fecha=2026-12-14&estado=<script>')
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14&estado=<script>')
 
-    expect(await screen.findByLabelText('Estado')).toHaveValue('CONFIRMED')
+    expect(await screen.findByRole('button', { name: /^Confirmadas/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(screen.getByText('diciembre de 2026')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Mes siguiente' }))
@@ -232,7 +261,7 @@ describe('admin door to door', () => {
       ...emptyDoorToDoor,
       ...asAdmin,
     )
-    renderApp('/admin?fecha=2026-12-14')
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
 
     const outbound = await screen.findByRole('region', { name: '03:00 Rojas a Capital' })
     expect(await within(outbound).findByText('2 de 4 lugares')).toBeInTheDocument()
@@ -257,7 +286,7 @@ describe('admin door to door', () => {
       ...emptyDoorToDoor,
       ...asAdmin,
     )
-    renderApp('/admin?fecha=2026-12-14')
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
 
     expect(await screen.findByRole('article', { name: /Ana Pérez/ })).toBeInTheDocument()
     expect(await screen.findByText(/No se pudo cargar la ocupación/)).toBeInTheDocument()
@@ -289,7 +318,7 @@ describe('admin door to door', () => {
       ...asAdmin,
     )
     const user = userEvent.setup()
-    renderApp('/admin')
+    renderApp('/admin/puerta-a-puerta')
 
     expect(
       await screen.findByRole('button', { name: 'lunes 14 de diciembre, con salidas' }),
@@ -317,7 +346,7 @@ describe('admin door to door', () => {
   it('moves the day with the arrow keys', async () => {
     server.use(...emptyDoorToDoor, ...asAdmin)
     const user = userEvent.setup()
-    const { router } = renderApp('/admin?fecha=2026-12-31')
+    const { router } = renderApp('/admin/puerta-a-puerta?fecha=2026-12-31')
 
     await user.click(await screen.findByRole('button', { name: 'jueves 31 de diciembre' }))
     await user.keyboard('{ArrowRight}')
@@ -328,10 +357,255 @@ describe('admin door to door', () => {
   })
 })
 
+describe('cancelling a door-to-door booking', () => {
+  it('asks first, warns about the refund and moves it to the cancelled ones', async () => {
+    freezeToday()
+    let sentBody: unknown
+    let current = doorToDoorBooking()
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, () => HttpResponse.json([current])),
+      http.patch(`${API}/admin/door-to-door-bookings/1`, async ({ request }) => {
+        sentBody = await request.json()
+        current = doorToDoorBooking({ status: 'CANCELLED' })
+        return HttpResponse.json(current)
+      }),
+      ...emptyDoorToDoor,
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar reserva' }))
+    expect(screen.getByText(/arreglá la devolución con el cliente/)).toBeInTheDocument()
+    expect(sentBody).toBeUndefined()
+    await user.click(screen.getByRole('button', { name: 'Sí, cancelar' }))
+
+    expect(await screen.findByText('Reserva cancelada')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Canceladas 1' }))
+    expect(await screen.findByRole('article')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar reserva' })).not.toBeInTheDocument()
+    expect(sentBody).toEqual({ status: 'CANCELLED' })
+  })
+
+  it('does not mention a refund when nothing was paid, and shows backend errors', async () => {
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, () =>
+        HttpResponse.json([doorToDoorBooking({ status: 'PENDING_PAYMENT' })]),
+      ),
+      http.patch(`${API}/admin/door-to-door-bookings/1`, () =>
+        problem(422, 'La salida ya partió: no se puede cancelar.'),
+      ),
+      ...emptyDoorToDoor,
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14&estado=PENDING_PAYMENT')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar reserva' }))
+    expect(screen.queryByText(/devolución/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sí, cancelar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La salida ya partió')
+  })
+
+  it('is not offered once the departure has left', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 14, 12))
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, () =>
+        HttpResponse.json([doorToDoorBooking()]),
+      ),
+      http.get(`${API}/admin/agenda`, () =>
+        HttpResponse.json({ date: '2026-12-14', slots: [agendaSlot()], exclusiveTrips: [] }),
+      ),
+      ...emptyDoorToDoor,
+      ...asAdmin,
+    )
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
+
+    expect(await screen.findByRole('article')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar reserva' })).not.toBeInTheDocument()
+  })
+})
+
+describe('recording a payment', () => {
+  const unpaid = {
+    status: 'PENDING_PAYMENT',
+    paymentDueAt: new Date(2026, 11, 11, 12).toISOString(),
+  } as const
+
+  it('asks how it was paid, confirms the booking and refreshes the day', async () => {
+    freezeToday()
+    let sentBody: unknown
+    let current = doorToDoorBooking(unpaid)
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, () => HttpResponse.json([current])),
+      http.post(`${API}/admin/bookings/1/payments`, async ({ request }) => {
+        sentBody = await request.json()
+        current = doorToDoorBooking()
+        return HttpResponse.json({}, { status: 201 })
+      }),
+      ...emptyDoorToDoor,
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14&estado=PENDING_PAYMENT')
+
+    expect(
+      await screen.findByText(/hasta las 12:00 del 11\/12\/2026 para pagar/),
+    ).toHaveTextContent(/30\.000/)
+    await user.click(screen.getByRole('button', { name: 'Registrar cobro' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Registrar cobro' })
+    expect(within(dialog).getByText(/30\.000/)).toBeInTheDocument()
+
+    // Nothing is chosen for them.
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cobro' }))
+    expect(await within(dialog).findByText('Elegí cómo pagó el cliente')).toBeInTheDocument()
+    expect(sentBody).toBeUndefined()
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Transferencia' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cobro' }))
+
+    expect(await screen.findByText('Cobro registrado')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Confirmadas 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(sentBody).toEqual({ method: 'TRANSFER' })
+  })
+
+  it('keeps the dialog open with the error of the backend', async () => {
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, () =>
+        HttpResponse.json([doorToDoorBooking(unpaid)]),
+      ),
+      http.post(`${API}/admin/bookings/1/payments`, () =>
+        problem(422, 'Se venció el tiempo para pagar. Hacé una nueva reserva.'),
+      ),
+      ...emptyDoorToDoor,
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14&estado=PENDING_PAYMENT')
+
+    await user.click(await screen.findByRole('button', { name: 'Registrar cobro' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Registrar cobro' })
+    await user.click(within(dialog).getByRole('radio', { name: 'Efectivo' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar cobro' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Se venció el tiempo')
+  })
+
+  it('is offered only while the payment is pending, on exclusive trips too', async () => {
+    server.use(
+      http.get(`${API}/admin/exclusive-trips`, () =>
+        HttpResponse.json([
+          trip({ status: 'PENDING_PAYMENT', quotedPrice: 90000 }),
+          trip({ id: 6, bookingId: 60, status: 'CONFIRMED', quotedPrice: 90000 }),
+        ]),
+      ),
+      ...asAdmin,
+    )
+    renderApp('/admin/exclusivos?estado=todos')
+
+    expect(await screen.findAllByRole('article')).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Registrar cobro' })).toHaveLength(1)
+  })
+})
+
+describe('refunding a payment', () => {
+  const TO_REFUND: BookingPayment = { status: 'TO_REFUND', online: true, refundable: true }
+  const REFUNDED: BookingPayment = { status: 'REFUNDED', online: true, refundable: false }
+
+  it('asks first, gives the whole amount back and shows it as refunded', async () => {
+    let requests = 0
+    let current = doorToDoorBooking({ status: 'EXPIRED', payment: TO_REFUND })
+    server.use(
+      http.get(`${API}/admin/door-to-door-bookings`, () => HttpResponse.json([current])),
+      http.post(`${API}/admin/bookings/1/refunds`, () => {
+        requests += 1
+        current = { ...current, payment: REFUNDED }
+        return HttpResponse.json({ paymentStatus: 'REFUNDED' }, { status: 201 })
+      }),
+      ...emptyDoorToDoor,
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14&estado=todos')
+
+    expect(await screen.findByText('Para devolver')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Devolver el dinero' }))
+    expect(screen.getByText(/¿Devolverle \$\s?30\.000 a Ana Pérez\?/)).toBeInTheDocument()
+    expect(requests).toBe(0)
+    await user.dblClick(screen.getByRole('button', { name: 'Sí, devolver' }))
+
+    expect(await screen.findByText(/ya devolvió el total/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Para devolver')).not.toBeInTheDocument())
+    expect(within(screen.getByRole('article')).getByText('Dinero devuelto')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Devolver el dinero' })).not.toBeInTheDocument()
+    expect(requests).toBe(1)
+  })
+
+  it('says when Mercado Pago is still on it, and shows why it was refused', async () => {
+    let isRefused = true
+    server.use(
+      http.get(`${API}/admin/exclusive-trips`, () =>
+        HttpResponse.json([
+          trip(
+            { status: 'CANCELLED', quotedPrice: 90000 },
+            { status: 'APPROVED', online: true, refundable: true },
+          ),
+        ]),
+      ),
+      http.post(`${API}/admin/bookings/50/refunds`, () =>
+        isRefused
+          ? problem(409, 'Mercado Pago no aceptó la devolución.')
+          : HttpResponse.json({ paymentStatus: 'APPROVED' }, { status: 201 }),
+      ),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/exclusivos?estado=CANCELLED')
+
+    await user.click(await screen.findByRole('button', { name: 'Devolver el dinero' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, devolver' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('no aceptó la devolución')
+
+    isRefused = false
+    await user.click(await screen.findByRole('button', { name: 'Devolver el dinero' }))
+    await user.click(screen.getByRole('button', { name: 'Sí, devolver' }))
+    expect(await screen.findByText('Devolución pedida')).toBeInTheDocument()
+  })
+
+  it('is not offered on money collected by hand, and warns about a disputed payment', async () => {
+    server.use(
+      http.get(`${API}/admin/exclusive-trips`, () =>
+        HttpResponse.json([
+          trip(
+            { status: 'CANCELLED', quotedPrice: 90000 },
+            { status: 'APPROVED', online: false, refundable: false },
+          ),
+          trip(
+            { id: 6, bookingId: 60, status: 'CONFIRMED', quotedPrice: 90000 },
+            { status: 'DISPUTED', online: true, refundable: false },
+          ),
+        ]),
+      ),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/exclusivos?estado=todos')
+
+    expect(await screen.findByText('Pago desconocido')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Devolver el dinero' })).not.toBeInTheDocument()
+    // Cancelling something paid online says how to give the money back afterwards.
+    await user.click(screen.getByRole('button', { name: 'Cancelar viaje' }))
+    expect(screen.getByText(/usá «Devolver el dinero» en la misma reserva/)).toBeInTheDocument()
+  })
+})
+
 describe('admin departures of the day', () => {
   async function openDepartures() {
     const user = userEvent.setup()
-    renderApp('/admin?fecha=2026-12-14')
+    renderApp('/admin/puerta-a-puerta?fecha=2026-12-14')
     await user.click(await screen.findByRole('button', { name: 'Salidas del día' }))
     return {
       user,
@@ -480,9 +754,9 @@ describe('admin parcels', () => {
     await user.type(within(card).getByLabelText('Precio'), '8000,50')
     await user.click(within(card).getByRole('button', { name: 'Enviar cotización' }))
 
-    // It leaves "Pedida": a toast says where it went.
+    // It leaves "Solicitados": a toast says where it went.
     expect(await screen.findByText('Cotización guardada')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Cotizada 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Cotizados 1' })).toBeInTheDocument()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
     expect(quoteBody).toEqual({ price: 8000.5 })
   })
@@ -524,17 +798,94 @@ describe('admin parcels', () => {
       'aria-pressed',
       'true',
     )
-    expect(screen.getByRole('button', { name: 'Confirmada 0' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirmados 0' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Todos 2' })).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Buscar'), '33ym')
     expect(await screen.findByText('Hay coincidencias en otros estados.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Pedida 1' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Solicitados 1' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Ver en todos' }))
     expect(await screen.findByRole('article', { name: 'Envío de Ana Pérez' })).toBeInTheDocument()
     expect(screen.queryByRole('article', { name: /Juan/ })).not.toBeInTheDocument()
     expect(router.state.location.search).toBe('?estado=todos')
+  })
+
+  it('asks for a range of dates, back on the first page and also from a link', async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ({
+      ...parcel({ id: index + 1, bookingCode: `CODE${1000 + index}`, date: '2026-12-14' }),
+      customer: { ...ana, name: `Cliente ${index + 1}` },
+    }))
+    const late = {
+      ...parcel({ id: 90, bookingCode: 'LATE9999', date: '2026-12-20' }),
+      customer: { ...ana, name: 'Beto' },
+    }
+    const searches: ParcelSearch[] = []
+    server.use(
+      parcelSearch(
+        () => [...many, late],
+        (search) => searches.push(search),
+      ),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    const { router } = renderApp('/admin/paquetes?hasta=2026-12-31&pagina=2')
+
+    expect(await screen.findByText('21–26 de 26')).toBeInTheDocument()
+    expect(screen.getByLabelText('Hasta')).toHaveValue('31/12/2026')
+
+    await user.type(screen.getByLabelText('Desde'), '15/12/2026')
+    expect(await screen.findByRole('button', { name: 'Solicitados 1' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Envío de Beto' })).toBeInTheDocument()
+    expect(searches.at(-1)).toMatchObject({ from: '2026-12-15', to: '2026-12-31', page: 0 })
+    expect(router.state.location.search).toBe('?hasta=2026-12-31&desde=2026-12-15')
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    expect(await screen.findByRole('button', { name: 'Solicitados 26' })).toBeInTheDocument()
+    expect(searches.at(-1)).toMatchObject({ from: null, to: null })
+  })
+
+  it('does not send a range that ends before it starts', async () => {
+    const searches: ParcelSearch[] = []
+    server.use(
+      parcelSearch(
+        () => [parcel()],
+        (search) => searches.push(search),
+      ),
+      ...asAdmin,
+    )
+    renderApp('/admin/paquetes?desde=2026-12-20&hasta=2026-12-10')
+
+    expect(await screen.findByText('Es anterior a «Desde»')).toBeInTheDocument()
+    expect(await screen.findByRole('article', { name: 'Envío de Ana Pérez' })).toBeInTheDocument()
+    expect(searches).toEqual([
+      { text: '', status: 'REQUESTED', from: null, to: null, page: 0, size: 20 },
+    ])
+  })
+
+  it('cancels a confirmed parcel after confirming, but not a picked up one', async () => {
+    let status: Parcel['status'] = 'CONFIRMED'
+    const bodies: unknown[] = []
+    server.use(
+      parcelSearch(() => [parcel({ status, quotedPrice: 8000 })]),
+      http.patch(`${API}/admin/parcels/7`, async ({ request }) => {
+        bodies.push(await request.json())
+        status = 'CANCELLED'
+        return HttpResponse.json(parcel({ status, quotedPrice: 8000 }))
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/paquetes?estado=CONFIRMED')
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar envío' }))
+    expect(screen.getByText(/no le llega ningún mensaje/)).toBeInTheDocument()
+    expect(bodies).toEqual([])
+    await user.dblClick(screen.getByRole('button', { name: 'Sí, cancelar' }))
+
+    expect(await screen.findByText('Envío cancelado')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Cancelados 1' })).toBeInTheDocument()
+    expect(bodies).toEqual([{ status: 'CANCELLED' }])
   })
 
   it('goes page by page, and back to the first one when searching', async () => {
@@ -569,7 +920,7 @@ describe('admin parcels', () => {
     expect(router.state.location.search).toBe('?estado=REQUESTED')
     // It waits for the last key instead of asking on each one.
     expect(searches.filter(({ text }) => text !== '')).toEqual([
-      { text: 'cliente 45', status: 'REQUESTED', page: 0, size: 20 },
+      { text: 'cliente 45', status: 'REQUESTED', from: null, to: null, page: 0, size: 20 },
     ])
   })
 
@@ -619,11 +970,11 @@ describe('admin exclusive trips', () => {
     expect(within(card).getByText('Origen').nextSibling).toHaveTextContent('San Martín 123')
     expect(within(card).getByText('Destino').nextSibling).toHaveTextContent('Ezeiza')
     // The statuses of the old quoted trips only show up when there is one.
-    expect(screen.getByRole('button', { name: 'Confirmada 1' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Confirmados 1' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(screen.queryByRole('button', { name: /^Pedida/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Solicitados/ })).not.toBeInTheDocument()
   })
 
   it('completes a confirmed trip', async () => {
@@ -645,7 +996,7 @@ describe('admin exclusive trips', () => {
     await user.click(screen.getByRole('button', { name: 'Marcar completado' }))
 
     expect(await screen.findByText('Viaje completado')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Completada 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Completados 1' })).toBeInTheDocument()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
     expect(statusBody).toEqual({ status: 'COMPLETED' })
   })
@@ -681,17 +1032,73 @@ describe('admin exclusive trips', () => {
     const user = userEvent.setup()
     renderApp('/admin/exclusivos')
 
-    await user.click(await screen.findByRole('button', { name: 'Pedida 1' }))
+    await user.click(await screen.findByRole('button', { name: 'Solicitados 1' }))
     const card = await screen.findByRole('article', { name: 'Viaje exclusivo de Ana Pérez' })
     expect(within(card).getByRole('button', { name: 'Rechazar pedido' })).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Marcar completado' })).toBeNull()
   })
 })
 
+describe('admin exclusive trips filters', () => {
+  const onDay = (id: number, name: string, date: string): AdminExclusiveTrip => {
+    const item = trip({ id, status: 'CONFIRMED', date })
+    return { ...item, customer: { ...item.customer, name } }
+  }
+
+  it('filters by dates, both included, and clears search and dates together', async () => {
+    server.use(
+      http.get(`${API}/admin/exclusive-trips`, () =>
+        HttpResponse.json([
+          onDay(5, 'Ana', '2026-12-14'),
+          onDay(6, 'Beto', '2026-12-20'),
+          onDay(7, 'Caro', '2026-12-28'),
+        ]),
+      ),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/exclusivos')
+
+    expect(await screen.findByRole('button', { name: 'Confirmados 3' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Limpiar filtros' })).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Desde'), '20/12/2026')
+    expect(await screen.findByRole('button', { name: 'Confirmados 2' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Hasta'), '20/12/2026')
+    expect(await screen.findByRole('button', { name: 'Confirmados 1' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Viaje exclusivo de Beto' })).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Buscar'), 'nadie')
+    expect(await screen.findByText('Ningún resultado con estos filtros.')).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: 'Limpiar filtros' })[0]!)
+    expect(await screen.findByRole('button', { name: 'Confirmados 3' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Desde')).toHaveValue('')
+    expect(screen.getByLabelText('Buscar')).toHaveValue('')
+  })
+
+  it('warns about a range that ends before it starts, without hiding the trips', async () => {
+    server.use(
+      http.get(`${API}/admin/exclusive-trips`, () =>
+        HttpResponse.json([onDay(5, 'Ana', '2026-12-14')]),
+      ),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/exclusivos')
+
+    await user.type(await screen.findByLabelText('Desde'), '20/12/2026')
+    await user.type(screen.getByLabelText('Hasta'), '10/12/2026')
+
+    expect(await screen.findByText('Es anterior a «Desde»')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Confirmados 1' })).toBeInTheDocument()
+  })
+})
+
 describe('admin navigation', () => {
   it('moves between the sections from the menu', async () => {
     server.use(
-      ...emptyDoorToDoor,
+      emptyDashboard,
       parcelSearch(() => []),
       ...asAdmin,
     )
@@ -699,14 +1106,14 @@ describe('admin navigation', () => {
     const { router } = renderApp('/admin')
 
     const nav = await screen.findByRole('navigation', { name: 'Panel de administración' })
-    expect(within(nav).getByRole('link', { name: 'Puerta a puerta' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Inicio' })).toHaveAttribute(
       'aria-current',
       'page',
     )
 
     await user.click(within(nav).getByRole('link', { name: 'Paquetes' }))
 
-    expect(await screen.findByText('No hay paquetes.')).toBeInTheDocument()
+    expect(await screen.findByText('Todavía no hay paquetes.')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/paquetes')
   })
 })

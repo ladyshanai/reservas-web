@@ -1,25 +1,36 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BOOKING_STATUS_LABELS, type BookingStatus } from '../../../shared/booking/bookingStatus'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSingleMutation } from '../../../shared/hooks/useSingleMutation'
+import { useCallback } from 'react'
 import { useToast, type ToastOptions } from '../../../shared/ui'
 import {
+  cancelDoorToDoorBooking,
   cancelSlot,
   changeExclusiveTripStatus,
   changeParcelStatus,
   closeParcelIntake,
+  createManualBooking,
   getAdminExclusiveTrips,
   getAgenda,
   getDoorToDoorBookings,
   quoteParcel,
+  recordPayment,
+  refundPayment,
   reopenParcelIntake,
   searchParcels,
 } from '../api/adminApi'
-import type { AdminParcelStatus, AdminTripStatus, ParcelSearch } from '../types'
+import type { NewDoorToDoorBooking } from '../../bookings'
+import { BOOKING_TAB_LABELS, PARCEL_STATUS_LABELS, TRIP_STATUS_LABELS } from '../statusLabels'
+import type {
+  AdminParcelStatus,
+  AdminTripStatus,
+  ManualPaymentMethod,
+  ParcelSearch,
+} from '../types'
 
 export const adminKeys = {
   all: ['admin'] as const,
   agenda: (date: string) => ['admin', 'agenda', date] as const,
-  doorToDoor: (date: string, status: BookingStatus | null) =>
-    ['admin', 'door-to-door', date, status] as const,
+  doorToDoor: (date: string) => ['admin', 'door-to-door', date] as const,
   departureDays: (offeringId: number, from: string, to: string) =>
     ['admin', 'departure-days', offeringId, from, to] as const,
   bookedDays: (from: string, to: string) => ['admin', 'booked-days', from, to] as const,
@@ -36,10 +47,11 @@ export function useAgenda(date: string, enabled = true) {
   })
 }
 
-export function useDoorToDoorBookings(date: string, status: BookingStatus | null) {
+/** Every booking of the day, whatever its status: the page counts and filters them. */
+export function useDoorToDoorBookings(date: string) {
   return useQuery({
-    queryKey: adminKeys.doorToDoor(date, status),
-    queryFn: ({ signal }) => getDoorToDoorBookings(date, status, signal),
+    queryKey: adminKeys.doorToDoor(date),
+    queryFn: ({ signal }) => getDoorToDoorBookings(date, signal),
   })
 }
 
@@ -63,17 +75,65 @@ export function useAdminExclusiveTrips() {
 function useAdminMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
   /** Toast after a success. It lives here because the item may leave the list (and unmount) at once. */
-  successToast?: (variables: TVariables) => ToastOptions,
+  successToast?: (variables: TVariables, result: TResult) => ToastOptions,
 ) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  return useMutation({
+  return useSingleMutation({
     mutationFn,
-    onSuccess: (_result, variables) => {
-      if (successToast) toast.show(successToast(variables))
+    onSuccess: (result, variables) => {
+      if (successToast) toast.show(successToast(variables, result))
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.all }),
   })
+}
+
+/** For the booking form, which already handles the sending. Failed or not, the panel may be out of date. */
+export function useCreateManualBooking() {
+  const queryClient = useQueryClient()
+  return useCallback(
+    (booking: NewDoorToDoorBooking, idempotencyKey?: string) =>
+      createManualBooking(booking, idempotencyKey).finally(() => {
+        void queryClient.invalidateQueries({ queryKey: adminKeys.all })
+      }),
+    [queryClient],
+  )
+}
+
+/** Collected in cash or by transfer: the booking (or exclusive trip) is confirmed. */
+export function useRecordPayment(bookingId: number) {
+  return useAdminMutation(
+    (method: ManualPaymentMethod) => recordPayment(bookingId, method),
+    () => ({ title: 'Cobro registrado', description: 'La reserva quedó confirmada.' }),
+  )
+}
+
+export function useRefundPayment(bookingId: number) {
+  return useAdminMutation(
+    () => refundPayment(bookingId),
+    (_variables: void, { paymentStatus }) =>
+      paymentStatus === 'REFUNDED'
+        ? { title: 'Dinero devuelto', description: 'Mercado Pago ya devolvió el total al cliente.' }
+        : {
+            title: 'Devolución pedida',
+            description: 'Mercado Pago la está procesando. Cuando termine, lo vas a ver acá.',
+          },
+  )
+}
+
+/** Which tab has it now. */
+function movedTo(tab: string): string {
+  return `Está en «${tab}».`
+}
+
+export function useCancelDoorToDoorBooking(bookingId: number) {
+  return useAdminMutation(
+    () => cancelDoorToDoorBooking(bookingId),
+    () => ({
+      title: 'Reserva cancelada',
+      description: movedTo(BOOKING_TAB_LABELS.CANCELLED),
+    }),
+  )
 }
 
 export function useParcelIntake(slotId: number) {
@@ -90,24 +150,26 @@ const PARCEL_TOASTS: Record<AdminParcelStatus, string> = {
   PICKED_UP: 'Paquete retirado',
   COMPLETED: 'Paquete entregado',
   REJECTED: 'Pedido rechazado',
-}
-
-/** Which tab has it now. */
-function movedTo(status: BookingStatus): string {
-  return `Está en «${BOOKING_STATUS_LABELS[status]}».`
+  CANCELLED: 'Envío cancelado',
 }
 
 export function useQuoteParcel(parcelId: number) {
   return useAdminMutation(
     (price: number) => quoteParcel(parcelId, price),
-    () => ({ title: 'Cotización guardada', description: movedTo('QUOTED') }),
+    () => ({
+      title: 'Cotización guardada',
+      description: movedTo(PARCEL_STATUS_LABELS.many.QUOTED),
+    }),
   )
 }
 
 export function useChangeParcelStatus(parcelId: number) {
   return useAdminMutation(
     (status: AdminParcelStatus) => changeParcelStatus(parcelId, status),
-    (status) => ({ title: PARCEL_TOASTS[status], description: movedTo(status) }),
+    (status) => ({
+      title: PARCEL_TOASTS[status],
+      description: movedTo(PARCEL_STATUS_LABELS.many[status]),
+    }),
   )
 }
 
@@ -120,6 +182,9 @@ const TRIP_TOASTS: Record<AdminTripStatus, string> = {
 export function useChangeExclusiveTripStatus(tripId: number) {
   return useAdminMutation(
     (status: AdminTripStatus) => changeExclusiveTripStatus(tripId, status),
-    (status) => ({ title: TRIP_TOASTS[status], description: movedTo(status) }),
+    (status) => ({
+      title: TRIP_TOASTS[status],
+      description: movedTo(TRIP_STATUS_LABELS.many[status]),
+    }),
   )
 }

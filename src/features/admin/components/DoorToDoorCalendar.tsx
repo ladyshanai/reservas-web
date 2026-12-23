@@ -55,6 +55,9 @@ export function DoorToDoorCalendar({ value, today, onChange }: DoorToDoorCalenda
           className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-ink-muted"
         >
           <li className="flex items-center gap-2">
+            <span aria-hidden className="size-3 rounded-sm border-2 border-brand" /> Hoy
+          </li>
+          <li className="flex items-center gap-2">
             <DayMarkIcon shape="dot" /> Con reservas
           </li>
           <li className="flex items-center gap-2">

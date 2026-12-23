@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { useCreateBooking } from '../../../shared/booking/useCreateBooking'
 import { createExclusiveTrip, getAvailableDays } from '../api/exclusiveTripsApi'
-import type { NewExclusiveTrip } from '../types'
 
 export const exclusiveTripKeys = {
   all: ['exclusive-trips'] as const,
@@ -15,11 +15,6 @@ export function useAvailableDays() {
   })
 }
 
-/** The available days may change either way (another trip may have taken the day). */
 export function useCreateExclusiveTrip() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (trip: NewExclusiveTrip) => createExclusiveTrip(trip),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: exclusiveTripKeys.all }),
-  })
+  return useCreateBooking(createExclusiveTrip, exclusiveTripKeys.all)
 }

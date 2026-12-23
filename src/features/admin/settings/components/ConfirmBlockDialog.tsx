@@ -61,7 +61,7 @@ function BlockSummary({ period, offeringName, isLoading, onConfirm, onClose }: B
               ? 'No se va a poder reservar ningún servicio en esas fechas.'
               : `No se va a poder reservar ${offeringName} en esas fechas. Los demás servicios siguen igual.`}
           </li>
-          <li>Sus salidas se quitan. Si después sacás el bloqueo, se vuelven a generar.</li>
+          <li>Sus salidas se quitan. Si después sacás el bloqueo, vuelven a estar disponibles.</li>
           {/* The backend checks again when blocking, so not knowing it here is not a reason to stop. */}
           {inTheWay.isError && (
             <li>

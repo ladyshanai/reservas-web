@@ -22,7 +22,7 @@ export function ParcelTable({ items }: { readonly items: readonly AdminParcel[] 
               Salida y recorrido
             </th>
             <th scope="col" className={`${HEADER_CLASSES} w-[14%]`}>
-              Estado
+              Estado y precio
             </th>
             <th scope="col" className={`${HEADER_CLASSES} w-60 text-right`}>
               Acción

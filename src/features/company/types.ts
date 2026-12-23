@@ -1,13 +1,16 @@
 import type { PricingMode } from '../catalog'
 import type { DayOfWeek } from '../../shared/format/weekdays'
 
-/** What visitors see of the company: brand and catalog (GET /public/companies/{slug}). */
+/** What visitors see of the company: brand, contact and catalog (GET /public/companies/{slug}). */
 export interface PublicCompany {
   readonly slug: string
   readonly name: string
   readonly logoUrl: string | null
   readonly primaryColor: string | null
   readonly secondaryColor: string | null
+  /** Published contact, as the backend stores it (10 digits); null when there is none. */
+  readonly whatsapp: string | null
+  readonly email: string | null
   readonly offerings: readonly PublicOffering[]
 }
 

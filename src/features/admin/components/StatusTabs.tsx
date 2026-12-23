@@ -1,9 +1,10 @@
-import { BOOKING_STATUS_LABELS, type BookingStatus } from '../../../shared/booking/bookingStatus'
+import type { BookingStatus } from '../../../shared/booking/bookingStatus'
 import { FilterTabs } from '../../../shared/ui'
 import { totalCount, type StatusCounts } from '../bookingResults'
 
 export interface StatusTabsProps {
   readonly statuses: readonly BookingStatus[]
+  readonly labels: Readonly<Record<BookingStatus, string>>
   /** How many items each status has; undefined while loading. */
   readonly counts: StatusCounts | undefined
   /** null is "Todos". */
@@ -14,14 +15,14 @@ export interface StatusTabsProps {
 const ALL = 'ALL'
 
 /** One tab per status with how many items it has, and "Todos" at the end. */
-export function StatusTabs({ statuses, counts, value, onChange }: StatusTabsProps) {
+export function StatusTabs({ statuses, labels, counts, value, onChange }: StatusTabsProps) {
   return (
     <FilterTabs<BookingStatus | typeof ALL>
       label="Estado"
       tabs={[
         ...statuses.map((status) => ({
           value: status,
-          label: BOOKING_STATUS_LABELS[status],
+          label: labels[status],
           count: counts && (counts[status] ?? 0),
         })),
         { value: ALL, label: 'Todos', count: counts && totalCount(counts) },

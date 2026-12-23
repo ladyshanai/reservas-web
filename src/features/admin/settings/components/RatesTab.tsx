@@ -1,12 +1,16 @@
+import { History } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useToday } from '../../../../shared/hooks/useToday'
-import { Alert, CardHeader, Spinner } from '../../../../shared/ui'
+import { Alert, Button, CardHeader, Spinner } from '../../../../shared/ui'
 import { classNames } from '../../../../shared/ui/classNames'
 import { useOfferings } from '../../../catalog'
 import { useRateHistory } from '../hooks/useSettings'
+import { OFFERING_PARAM } from '../paths'
 import { amountLabelFor, rateOptionsFor } from '../rateOptions'
 import { NewRateForm } from './NewRateForm'
 import { OfferingSelect } from './OfferingSelect'
+import { RateHistoryDialog } from './RateHistoryDialog'
 import { RateSummary } from './RateSummary'
 import { SettingsColumns } from './SettingsColumns'
 
@@ -14,7 +18,10 @@ import { SettingsColumns } from './SettingsColumns'
 export function RatesTab() {
   const today = useToday()
   const offerings = useOfferings()
-  const [chosenId, setChosenId] = useState<number | null>(null)
+  const [searchParams] = useSearchParams()
+  // A link may come with the service to show (?servicio=2).
+  const [chosenId, setChosenId] = useState(() => Number(searchParams.get(OFFERING_PARAM)))
+  const [isHistoryOpen, setHistoryOpen] = useState(false)
   const offering =
     offerings.data?.find((item) => item.id === chosenId) ?? offerings.data?.[0] ?? null
   const rates = useRateHistory(offering?.id ?? null)
@@ -37,6 +44,17 @@ export function RatesTab() {
                     ? 'Se cobra al reservar. Sin precio vigente no se puede reservar.'
                     : 'Es una referencia para el cliente: cada pedido lo seguís cotizando vos.'
                 }
+                actions={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={History}
+                    disabled={!rates.data}
+                    onClick={() => setHistoryOpen(true)}
+                  >
+                    Ver historial
+                  </Button>
+                }
               />
               {rates.isPending && <Spinner label="Cargando precios…" />}
               {rates.isError && <Alert tone="error">{rates.error.message}</Alert>}
@@ -57,6 +75,13 @@ export function RatesTab() {
                   ))}
                 </div>
               )}
+              <RateHistoryDialog
+                offering={offering}
+                rates={rates.data ?? []}
+                today={today}
+                isOpen={isHistoryOpen}
+                onClose={() => setHistoryOpen(false)}
+              />
             </>
           }
           form={<NewRateForm key={offering.id} offering={offering} />}

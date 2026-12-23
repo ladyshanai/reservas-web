@@ -12,7 +12,11 @@ export function ParcelStepButton({ parcel }: { readonly parcel: Parcel }) {
   return (
     <div className="flex flex-col gap-2 sm:items-end">
       {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
-      <Button isLoading={changeStatus.isPending} onClick={() => changeStatus.mutate(step.status)}>
+      <Button
+        className="whitespace-nowrap"
+        isLoading={changeStatus.isPending}
+        onClick={() => changeStatus.mutate(step.status)}
+      >
         {step.label}
       </Button>
     </div>

@@ -17,6 +17,13 @@ export function getExclusiveTripCalendar(
   return apiRequest<CalendarDay[]>(publicPath(`/exclusive-trips/calendar?${query}`), { signal })
 }
 
-export function createExclusiveTrip(trip: NewExclusiveTrip): Promise<CreatedBooking> {
-  return apiRequest<CreatedBooking>(publicPath('/exclusive-trips'), { method: 'POST', body: trip })
+export function createExclusiveTrip(
+  trip: NewExclusiveTrip,
+  idempotencyKey?: string,
+): Promise<CreatedBooking> {
+  return apiRequest<CreatedBooking>(publicPath('/exclusive-trips'), {
+    method: 'POST',
+    body: trip,
+    idempotencyKey,
+  })
 }

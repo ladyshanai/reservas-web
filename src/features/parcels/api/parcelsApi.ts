@@ -19,6 +19,10 @@ export function getParcelCalendar(range: DateRange, signal?: AbortSignal): Promi
   return apiRequest<CalendarDay[]>(publicPath(`/parcel-calendar?${query}`), { signal })
 }
 
-export function createParcel(parcel: NewParcel): Promise<CreatedBooking> {
-  return apiRequest<CreatedBooking>(publicPath('/parcels'), { method: 'POST', body: parcel })
+export function createParcel(parcel: NewParcel, idempotencyKey?: string): Promise<CreatedBooking> {
+  return apiRequest<CreatedBooking>(publicPath('/parcels'), {
+    method: 'POST',
+    body: parcel,
+    idempotencyKey,
+  })
 }

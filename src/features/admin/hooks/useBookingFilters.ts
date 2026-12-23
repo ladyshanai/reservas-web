@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { BookingStatus } from '../../../shared/booking/bookingStatus'
+import { PAGE_PARAM } from '../links'
+import { useUpdateParams } from './useUpdateParams'
 import { parseStatusParam, STATUS_PARAM, toStatusParam } from '../statusParam'
-
-/** The page people see in the URL starts at 1 (?pagina=2). */
-const PAGE_PARAM = 'pagina'
 
 export interface BookingFilters {
   /** null is "Todos". */
@@ -22,7 +21,8 @@ export function useBookingFilters(
   statuses: readonly BookingStatus[],
   defaultStatus: BookingStatus,
 ): BookingFilters {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
+  const update = useUpdateParams()
   // Kept out of the URL: it holds names and phones.
   const [search, setSearchText] = useState('')
   const status = parseStatusParam(searchParams.get(STATUS_PARAM), statuses, defaultStatus)
@@ -30,19 +30,19 @@ export function useBookingFilters(
 
   return {
     status,
-    setStatus: (next) => setSearchParams({ [STATUS_PARAM]: toStatusParam(next) }),
+    setStatus: (next) => update({ [STATUS_PARAM]: toStatusParam(next), [PAGE_PARAM]: null }),
     search,
     setSearch: (text) => {
       setSearchText(text)
       if (searchParams.has(PAGE_PARAM)) {
-        setSearchParams({ [STATUS_PARAM]: toStatusParam(status) }, { replace: true })
+        update({ [PAGE_PARAM]: null }, { replace: true })
       }
     },
     page: Number.isSafeInteger(pageNumber) && pageNumber > 1 ? pageNumber - 1 : 0,
     setPage: (next) =>
-      setSearchParams({
+      update({
         [STATUS_PARAM]: toStatusParam(status),
-        ...(next > 0 && { [PAGE_PARAM]: String(next + 1) }),
+        [PAGE_PARAM]: next > 0 ? String(next + 1) : null,
       }),
   }
 }

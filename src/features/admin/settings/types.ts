@@ -22,6 +22,12 @@ export interface NewBlockedPeriod extends BlockedDays {
   readonly reason: string
 }
 
+/** What customers see on the website to reach the company; null when it is not published. */
+export interface CompanyContact {
+  readonly whatsapp: string | null
+  readonly email: string | null
+}
+
 export interface Rate {
   readonly id: number
   /** STANDARD, or the parcel size the base price is for. */

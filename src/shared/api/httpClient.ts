@@ -1,4 +1,9 @@
-import { ApiError, NETWORK_ERROR_STATUS, type ProblemDetail } from './ApiError'
+import {
+  ApiError,
+  NETWORK_ERROR_STATUS,
+  UNAVAILABLE_STATUSES,
+  type ProblemDetail,
+} from './ApiError'
 import { API_BASE_PATH } from './config'
 import { CSRF_HEADER_NAME, getCsrfToken } from './csrf'
 
@@ -9,6 +14,8 @@ export interface RequestOptions {
   /** Plain objects are sent as JSON; FormData is sent as multipart (photo uploads). */
   readonly body?: unknown
   readonly signal?: AbortSignal
+  /** UUID of the request: sent again with the same one, the backend does not repeat its effect. */
+  readonly idempotencyKey?: string
 }
 
 const SAFE_METHODS: ReadonlySet<HttpMethod> = new Set(['GET'])
@@ -16,8 +23,6 @@ const SAFE_METHODS: ReadonlySet<HttpMethod> = new Set(['GET'])
 const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisá tu conexión.'
 const UNAVAILABLE_MESSAGE = 'No se pudo conectar con el servidor. Intentá de nuevo en unos minutos.'
 
-/** Gateway errors: a proxy answered because the backend is down or unreachable. */
-const UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504])
 const UNEXPECTED_ERROR_MESSAGE = 'Ocurrió un error. Intentá de nuevo más tarde.'
 
 /**
@@ -31,6 +36,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const method = options.method ?? 'GET'
   const headers = new Headers({ Accept: 'application/json, application/problem+json' })
   const body = encodeBody(options.body, headers)
+  if (options.idempotencyKey) {
+    headers.set('Idempotency-Key', options.idempotencyKey)
+  }
 
   let response: Response
   try {

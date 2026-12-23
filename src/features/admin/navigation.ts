@@ -1,6 +1,11 @@
-import { Car, DoorOpen, Package, Settings, type LucideIcon } from 'lucide-react'
+import { Car, DoorOpen, House, Package, Settings, type LucideIcon } from 'lucide-react'
 import type { Crumb } from '../../shared/ui/Breadcrumbs'
-import { ADMIN_EXCLUSIVE_TRIPS_PATH, ADMIN_PARCELS_PATH, ADMIN_PATH } from './paths'
+import {
+  ADMIN_DOOR_TO_DOOR_PATH,
+  ADMIN_EXCLUSIVE_TRIPS_PATH,
+  ADMIN_PARCELS_PATH,
+  ADMIN_PATH,
+} from './paths'
 import { SETTINGS_PATH, SETTINGS_TABS } from './settings/paths'
 
 export interface AdminSection {
@@ -21,7 +26,8 @@ export const ADMIN_NAVIGATION: readonly AdminSectionGroup[] = [
   {
     label: 'Operaciones',
     sections: [
-      { to: ADMIN_PATH, label: 'Puerta a puerta', icon: DoorOpen, end: true },
+      { to: ADMIN_PATH, label: 'Inicio', icon: House, end: true },
+      { to: ADMIN_DOOR_TO_DOOR_PATH, label: 'Puerta a puerta', icon: DoorOpen, end: false },
       { to: ADMIN_PARCELS_PATH, label: 'Paquetes', icon: Package, end: false },
       { to: ADMIN_EXCLUSIVE_TRIPS_PATH, label: 'Exclusivos', icon: Car, end: false },
     ],

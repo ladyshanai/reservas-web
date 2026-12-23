@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { useCreateBooking } from '../../../shared/booking/useCreateBooking'
 import { createParcel, getParcelSlots } from '../api/parcelsApi'
-import type { NewParcel } from '../types'
 
 export const parcelKeys = {
   all: ['parcels'] as const,
@@ -15,11 +15,6 @@ export function useParcelSlots(from: string, to: string) {
   })
 }
 
-/** Refreshes the departures either way: the company may have closed one meanwhile. */
 export function useCreateParcel() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (parcel: NewParcel) => createParcel(parcel),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: parcelKeys.all }),
-  })
+  return useCreateBooking(createParcel, parcelKeys.all)
 }

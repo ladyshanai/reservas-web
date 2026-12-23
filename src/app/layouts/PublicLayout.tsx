@@ -1,6 +1,6 @@
 import { Ticket } from 'lucide-react'
 import { Link, Outlet } from 'react-router'
-import { CompanyBrand, useCompany } from '../../features/company'
+import { CompanyBrand, CompanyContact, useCompany } from '../../features/company'
 import { MY_BOOKING_PATH } from '../../shared/routing/paths'
 import { SkipLink } from '../../shared/ui/SkipLink'
 
@@ -32,9 +32,10 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <footer className="border-t border-line">
-        <p className="mx-auto max-w-5xl px-4 py-6 text-sm text-ink-muted sm:px-6">
-          Reservas online de {company?.name ?? 'la empresa'}.
-        </p>
+        <div className="mx-auto flex max-w-5xl flex-col gap-x-6 gap-y-2 px-4 py-6 text-sm text-ink-muted sm:px-6 md:flex-row md:items-center md:justify-between">
+          <p>Reservas online de {company?.name ?? 'la empresa'}.</p>
+          {company && <CompanyContact company={company} />}
+        </div>
       </footer>
     </div>
   )

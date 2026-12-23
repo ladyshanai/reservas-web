@@ -6,6 +6,7 @@ import { Alert, Badge, Button, ConfirmButton } from '../../../../shared/ui'
 import { AffectedBookingsList } from '../../components/AffectedBookingsList'
 import { useSetScheduleActive } from '../hooks/useSettings'
 import type { Schedule, ScheduleChange } from '../types'
+import { ConfirmScheduleDialog } from './ConfirmScheduleDialog'
 import { EditScheduleForm } from './EditScheduleForm'
 
 function timeOf(schedule: Schedule): string {
@@ -13,14 +14,25 @@ function timeOf(schedule: Schedule): string {
 }
 
 function capacityOf(schedule: Schedule): string {
-  return schedule.capacity === null ? 'Sin cupo' : `Cupo ${schedule.capacity}`
+  if (schedule.departureTime === null) {
+    return schedule.capacity === null
+      ? 'Sin límite de pasajeros'
+      : `Hasta ${schedule.capacity} pasajeros`
+  }
+  return `Cupo ${schedule.capacity}`
 }
 
 /** One weekly schedule under its weekday: time, route and capacity, with its actions. */
 export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
   const [isEditing, setIsEditing] = useState(false)
+  const [isDeactivating, setIsDeactivating] = useState(false)
   const [lastChange, setLastChange] = useState<ScheduleChange | null>(null)
   const setActive = useSetScheduleActive(schedule.id)
+  const deactivate = () =>
+    setActive.mutate(false, {
+      onSuccess: setLastChange,
+      onSettled: () => setIsDeactivating(false),
+    })
   const name = [timeOf(schedule), schedule.route, capacityOf(schedule)].filter(Boolean).join(' · ')
 
   return (
@@ -49,18 +61,7 @@ export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
             >
               Editar
             </Button>
-            {schedule.active ? (
-              <ConfirmButton
-                label="Desactivar"
-                question="¿Desactivar este horario? Se borran sus salidas futuras sin reservas; las que tienen reservas siguen en pie."
-                confirmLabel="Sí, desactivar"
-                variant="danger-ghost"
-                icon={Power}
-                className="max-sm:w-auto"
-                isLoading={setActive.isPending}
-                onConfirm={() => setActive.mutate(false, { onSuccess: setLastChange })}
-              />
-            ) : (
+            {!schedule.active ? (
               <Button
                 size="sm"
                 icon={Power}
@@ -69,6 +70,31 @@ export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
                 onClick={() => setActive.mutate(true, { onSuccess: setLastChange })}
               >
                 Activar
+              </Button>
+            ) : schedule.departureTime === null ? (
+              // Its trips have no departure to look bookings up by, and none of them changes.
+              <ConfirmButton
+                label="Desactivar"
+                question="¿Desactivar este día? No se va a poder reservar. Los viajes ya reservados siguen en pie."
+                confirmLabel="Sí, desactivar"
+                variant="danger-ghost"
+                icon={Power}
+                className="max-sm:w-auto"
+                isLoading={setActive.isPending}
+                onConfirm={deactivate}
+              />
+            ) : (
+              <Button
+                variant="danger-ghost"
+                size="sm"
+                icon={Power}
+                className="max-sm:w-auto"
+                onClick={() => {
+                  setLastChange(null)
+                  setIsDeactivating(true)
+                }}
+              >
+                Desactivar
               </Button>
             )}
           </div>
@@ -81,6 +107,23 @@ export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
         </Alert>
       )}
       {setActive.isError && <Alert tone="error">{setActive.error.message}</Alert>}
+
+      <ConfirmScheduleDialog
+        isOpen={isDeactivating}
+        title="¿Desactivar este horario?"
+        scheduleId={schedule.id}
+        bookingsNote="Siguen en pie y su salida se hace igual, pero no se venden más lugares."
+        confirmLabel="Sí, desactivar"
+        confirmVariant="danger"
+        isLoading={setActive.isPending}
+        onConfirm={deactivate}
+        onClose={() => setIsDeactivating(false)}
+      >
+        <p className="font-semibold">
+          {DAY_LABELS[schedule.dayOfWeek]}: {name}
+        </p>
+        <p className="text-ink-muted">Se quitan sus salidas futuras sin reservas.</p>
+      </ConfirmScheduleDialog>
 
       {isEditing && (
         <div className="rounded-lg border border-line bg-canvas p-4">

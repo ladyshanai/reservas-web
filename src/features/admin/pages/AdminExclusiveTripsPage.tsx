@@ -5,6 +5,8 @@ import { AdminExclusiveTripCard } from '../components/AdminExclusiveTripCard'
 import { BookingListPage } from '../components/BookingListPage'
 import { useAdminExclusiveTrips } from '../hooks/useAdmin'
 import { useBookingFilters } from '../hooks/useBookingFilters'
+import { useDateRangeFilter } from '../hooks/useDateRangeFilter'
+import { TRIP_STATUS_LABELS } from '../statusLabels'
 import type { AdminExclusiveTrip } from '../types'
 
 const STATUSES: readonly BookingStatus[] = [
@@ -22,6 +24,8 @@ const bookingOf = ({ customer, trip }: AdminExclusiveTrip) => ({ ...trip, custom
 export function AdminExclusiveTripsPage() {
   const trips = useAdminExclusiveTrips()
   const filters = useBookingFilters([...STATUSES, ...OLD_STATUSES], 'CONFIRMED')
+  const dates = useDateRangeFilter()
+  const tripsInRange = trips.data?.filter(({ trip }) => dates.includes(trip.date))
   // Their tab shows up when there is one, even if the search leaves it out.
   const shownOldStatuses = OLD_STATUSES.filter(
     (old) => old === filters.status || trips.data?.some(({ trip }) => trip.status === old),
@@ -32,11 +36,13 @@ export function AdminExclusiveTripsPage() {
       title="Viajes exclusivos"
       description="Viajes contratados solo para un cliente."
       icon={Car}
-      loadingLabel="Cargando viajes…"
-      emptyTitle="No hay viajes exclusivos."
+      itemsName="viajes exclusivos"
+      emptyHint="Cuando un cliente reserve uno, lo vas a ver acá."
+      statusLabels={TRIP_STATUS_LABELS}
+      dates={dates}
       statuses={[...STATUSES, ...shownOldStatuses]}
       filters={filters}
-      results={trips.data && filterBookings(trips.data, bookingOf, filters)}
+      results={tripsInRange && filterBookings(tripsInRange, bookingOf, filters)}
       error={trips.error}
     >
       {(items) => (

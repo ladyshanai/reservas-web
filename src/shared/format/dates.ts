@@ -58,6 +58,13 @@ export function formatClockTime(isoInstant: string): string {
   return CLOCK.format(new Date(isoInstant))
 }
 
+/** End of a time to pay: "12:30" if it is today, "12:30 del 15/12/2026" if it is another day. */
+export function formatDeadline(isoInstant: string, today: string): string {
+  const day = toIsoDate(new Date(isoInstant))
+  const time = formatClockTime(isoInstant)
+  return day === today ? time : `${time} del ${formatShortDate(day)}`
+}
+
 /** First day of the month of the given date, as "YYYY-MM-01". */
 export function startOfMonth(isoDate: string): string {
   return `${isoDate.slice(0, 7)}-01`
