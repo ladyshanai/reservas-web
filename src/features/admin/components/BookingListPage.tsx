@@ -29,6 +29,8 @@ export interface BookingListPageProps<T> {
   readonly statuses: readonly BookingStatus[]
   readonly statusLabels: StatusLabels
   readonly filters: BookingFilters
+  /** Buttons next to the title, on the lists that are filtered below it. */
+  readonly actions?: ReactNode
   /** Only on the lists that can be filtered by date. */
   readonly dates?: DateRangeFilter
   /** What the filters found; undefined while loading or after an error. */
@@ -50,6 +52,7 @@ export function BookingListPage<T>({
   statuses,
   statusLabels,
   filters: { status, setStatus, search, setSearch },
+  actions,
   dates,
   results,
   error,
@@ -78,7 +81,7 @@ export function BookingListPage<T>({
         isCompact
         title={title}
         description={description}
-        actions={!dates && <div className="w-full sm:w-72">{searchField}</div>}
+        actions={dates ? actions : <div className="w-full sm:w-72">{searchField}</div>}
       />
       {dates && (
         <div

@@ -3,16 +3,17 @@ import { companyInitials } from '../companyMark'
 import { safeLogoUrl } from '../hooks/useBrandTheme'
 import type { PublicCompany } from '../types'
 
-type LogoSize = 'sm' | 'md'
+type LogoSize = 'sm' | 'md' | 'lg'
 
 export interface CompanyLogoProps {
-  readonly company: PublicCompany | undefined
+  readonly company: Pick<PublicCompany, 'name' | 'logoUrl'> | undefined
   readonly size?: LogoSize
 }
 
 const SIZE_CLASSES: Record<LogoSize, string> = {
   sm: 'size-8 text-xs',
   md: 'size-9 text-sm',
+  lg: 'size-20 text-2xl',
 }
 
 /** The company's own logo when it uploaded one; otherwise its initials in its colors. */

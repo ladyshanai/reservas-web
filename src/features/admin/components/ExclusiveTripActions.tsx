@@ -1,4 +1,5 @@
 import { Alert, Button, ConfirmButton } from '../../../shared/ui'
+import { useIsAdmin } from '../../auth'
 import type { ExclusiveTrip } from '../../exclusiveTrips'
 import { useChangeExclusiveTripStatus } from '../hooks/useAdmin'
 import { refundNote } from '../refundNote'
@@ -14,6 +15,7 @@ export function ExclusiveTripActions({
   readonly payment: BookingPayment | null
 }) {
   const changeStatus = useChangeExclusiveTripStatus(trip.id)
+  const isAdmin = useIsAdmin()
 
   return (
     <>
@@ -34,7 +36,7 @@ export function ExclusiveTripActions({
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-start sm:justify-between">
           <ConfirmButton
             label="Cancelar viaje"
-            question={`¿Cancelar este viaje? No se puede deshacer. El día queda libre para otra reserva. Avisale al cliente: no le llega ningún mensaje. ${refundNote(payment)}`}
+            question={`¿Cancelar este viaje? No se puede deshacer. El día queda libre para otra reserva. Avisale al cliente: no le llega ningún mensaje. ${refundNote(payment, isAdmin)}`}
             confirmLabel="Sí, cancelar"
             variant="danger-ghost"
             isLoading={changeStatus.isPending}

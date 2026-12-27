@@ -1,25 +1,21 @@
 import { Armchair, CalendarDays, MapPin, Route } from 'lucide-react'
-import { isCancellable } from '../../../shared/booking/bookingStatus'
-import type { BookingAccess } from '../../../shared/booking/types'
 import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Card, ConfirmButton, DetailList } from '../../../shared/ui'
+import { Card, DetailList } from '../../../shared/ui'
 import { PaymentPrompt } from '../../payments'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
 import type { CustomerBooking } from '../types'
 import { BookingHeader } from './BookingHeader'
+import { CancelBooking } from './CancelBooking'
 
 export interface DoorToDoorDetailsProps {
   readonly found: CustomerBooking
-  readonly access: BookingAccess
 }
 
 /** A regular trip: fixed price, the customer can only cancel it. */
-export function DoorToDoorDetails({
-  found: { booking, transfer },
-  access,
-}: DoorToDoorDetailsProps) {
-  const changeStatus = useChangeBookingStatus(access)
+export function DoorToDoorDetails({ found }: DoorToDoorDetailsProps) {
+  const { booking, transfer } = found
+  const changeStatus = useChangeBookingStatus(booking.code)
   return (
     <Card padding="lg">
       <article aria-label={booking.offeringName} className="flex flex-col gap-4">
@@ -45,18 +41,13 @@ export function DoorToDoorDetails({
           ]}
         />
 
-        <PaymentPrompt booking={booking} access={access} />
-        {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
-        {isCancellable(booking.status) && (
-          <ConfirmButton
-            label="Cancelar reserva"
-            question="¿Seguro que querés cancelar esta reserva?"
-            confirmLabel="Sí, cancelar"
-            isLoading={changeStatus.isPending}
-            variant="danger-ghost"
-            onConfirm={() => changeStatus.mutate('CANCELLED')}
-          />
-        )}
+        <PaymentPrompt booking={booking} options={found.paymentOptions} />
+        <CancelBooking
+          found={found}
+          label="Cancelar reserva"
+          question="¿Seguro que querés cancelar esta reserva?"
+          changeStatus={changeStatus}
+        />
       </article>
     </Card>
   )

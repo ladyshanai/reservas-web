@@ -3,6 +3,8 @@ import { render } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { createQueryClient } from '../app/queryClient'
 import { routes } from '../app/routes'
+// Loaded beforehand: the panel is downloaded apart, and the first import would take longer than a test waits.
+import '../features/admin'
 
 /** Renders the whole app at the given path, with a fresh cache and no retries. */
 export function renderApp(initialPath: string) {

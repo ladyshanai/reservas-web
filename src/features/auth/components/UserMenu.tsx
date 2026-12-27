@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useLogout } from '../hooks/useAuthMutations'
 import { LOGIN_PATH } from '../paths'
+import { ROLE_LABELS } from '../types'
 import { ChangePasswordDialog } from './ChangePasswordDialog'
 
 /** Header button with the logged-in user's name; it opens a menu to change the password or leave. */
@@ -81,7 +82,7 @@ export function UserMenu() {
         >
           <div className="border-b border-line px-3 py-2">
             <p className="truncate text-sm font-semibold">{user.name}</p>
-            <p className="text-xs text-ink-muted">Administrador</p>
+            <p className="text-xs text-ink-muted">{ROLE_LABELS[user.role]}</p>
           </div>
           <button
             type="button"

@@ -1,19 +1,20 @@
 import { CircleCheck, Clock } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { formatLongDate, formatTime } from '../../../shared/format/dates'
+import { formatLongDate } from '../../../shared/format/dates'
 import { classNames } from '../../../shared/ui/classNames'
-import type { Slot } from '../types'
+import { departureName } from '../departureName'
+import type { Departure } from '../types'
 
-export interface SlotPickerProps {
-  readonly slots: readonly Slot[]
+export interface SlotPickerProps<T extends Departure> {
+  readonly slots: readonly T[]
   readonly selectedSlotId: number | null
-  readonly onSelect: (slot: Slot) => void
+  readonly onSelect: (slot: T) => void
   /** Extra line under each departure (free seats, price...), defined by each booking flow. */
-  readonly renderDetails?: (slot: Slot) => ReactNode
+  readonly renderDetails?: (slot: T) => ReactNode
 }
 
-function groupByDate(slots: readonly Slot[]): Map<string, Slot[]> {
-  const groups = new Map<string, Slot[]>()
+function groupByDate<T extends Departure>(slots: readonly T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>()
   for (const slot of slots) {
     const group = groups.get(slot.date) ?? []
     group.push(slot)
@@ -23,7 +24,12 @@ function groupByDate(slots: readonly Slot[]): Map<string, Slot[]> {
 }
 
 /** Departures of the chosen day, grouped by day; each one shows its time and route. */
-export function SlotPicker({ slots, selectedSlotId, onSelect, renderDetails }: SlotPickerProps) {
+export function SlotPicker<T extends Departure>({
+  slots,
+  selectedSlotId,
+  onSelect,
+  renderDetails,
+}: SlotPickerProps<T>) {
   if (slots.length === 0) {
     return (
       <p className="text-sm text-ink-muted">No hay salidas disponibles en los próximos días.</p>
@@ -55,9 +61,7 @@ export function SlotPicker({ slots, selectedSlotId, onSelect, renderDetails }: S
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex items-center gap-2 font-semibold text-ink">
                         <Clock aria-hidden className="size-4 shrink-0 text-ink-muted" />
-                        <span>
-                          {formatTime(slot.departureTime)} · {slot.route}
-                        </span>
+                        <span>{departureName(slot)}</span>
                       </span>
                       {renderDetails && (
                         // The muted gray lacks contrast on the tinted background of the chosen one.

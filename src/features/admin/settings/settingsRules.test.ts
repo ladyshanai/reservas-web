@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { countDays, periodLabel } from './blockedPeriod'
 import { rateHistory, rateTimeline } from './rateTimeline'
+import { adminOfferings } from '../../../test/handlers'
+import { pricedRoutes } from './routeOptions'
 import { groupByWeekday } from './scheduleGroups'
-import type { DayOfWeek, Rate, Schedule } from './types'
+import type { DayOfWeek, Rate, Route, Schedule } from './types'
 
 describe('blocked period', () => {
   it('counts both ends, also across months', () => {
@@ -21,6 +23,7 @@ describe('rateTimeline', () => {
   const rate = (id: number, validFrom: string): Rate => ({
     id,
     variant: 'STANDARD',
+    routeId: null,
     amount: id * 1000,
     currency: 'ARS',
     validFrom,
@@ -66,11 +69,34 @@ describe('rateTimeline', () => {
   })
 })
 
+describe('pricedRoutes', () => {
+  const route = (id: number, changes: Partial<Route> = {}): Route => ({
+    id,
+    name: `Recorrido ${id}`,
+    origin: 'Rojas',
+    destination: 'Capital',
+    onRequest: false,
+    active: true,
+    ...changes,
+  })
+  const [parcels, doorToDoor, exclusive] = adminOfferings()
+  const routes = [route(1), route(2, { onRequest: true }), route(3, { active: false })]
+
+  it('offers each service the routes it sells', () => {
+    const idsFor = (found: Route[]) => found.map(({ id }) => id)
+
+    expect(idsFor(pricedRoutes(exclusive, routes, []))).toEqual([2])
+    expect(idsFor(pricedRoutes(doorToDoor, routes, []))).toEqual([1])
+    expect(idsFor(pricedRoutes(parcels, routes, [{ routeId: 2 } as Schedule]))).toEqual([1, 2])
+  })
+})
+
 describe('groupByWeekday', () => {
   const schedule = (id: number, dayOfWeek: DayOfWeek, departureTime: string | null): Schedule => ({
     id,
     dayOfWeek,
     departureTime,
+    routeId: null,
     route: null,
     capacity: 4,
     active: true,

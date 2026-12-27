@@ -6,8 +6,8 @@ import { applyFieldErrors } from '../../../../shared/forms/applyFieldErrors'
 import { isIsoDate } from '../../../../shared/format/dates'
 import { useToday } from '../../../../shared/hooks/useToday'
 import { Alert, Button, CardHeader, DateField, SelectField, TextField } from '../../../../shared/ui'
-import { useOfferings } from '../../../catalog'
 import { AffectedBookingsList } from '../../components/AffectedBookingsList'
+import { useOperationalOfferings } from '../../hooks/useAdminOfferings'
 import { conflictDetails } from '../conflictDetails'
 import { useCreateBlockedPeriod } from '../hooks/useSettings'
 import { blockedPeriodSchema, type BlockedPeriodValues } from '../schemas'
@@ -19,7 +19,7 @@ const SERVER_FIELDS = ['startDate', 'endDate', 'reason', 'offeringId'] as const
 
 export function NewBlockedPeriodForm() {
   const today = useToday()
-  const offerings = useOfferings()
+  const offerings = useOperationalOfferings()
   const create = useCreateBlockedPeriod()
   /** Valid values waiting for the confirmation. */
   const [draft, setDraft] = useState<NewBlockedPeriod | null>(null)

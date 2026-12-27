@@ -67,6 +67,15 @@ export const CUSTOMER_SERVER_FIELDS = [
   'customer.notifyBy',
 ] as const
 
-export function toNewCustomer({ name, phone, email, notifyBy }: CustomerFormValues): NewCustomer {
-  return { name: name.trim(), phone: phone.trim(), email: email.trim() || undefined, notifyBy }
+/** @param channels the ones the company sends its messages by */
+export function toNewCustomer(
+  { name, phone, email, notifyBy }: CustomerFormValues,
+  channels: readonly ContactChannel[],
+): NewCustomer {
+  return {
+    name: name.trim(),
+    phone: phone.trim(),
+    email: email.trim() || undefined,
+    notifyBy: channels.includes(notifyBy) ? notifyBy : channels[0],
+  }
 }

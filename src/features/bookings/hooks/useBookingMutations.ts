@@ -5,8 +5,8 @@ import { catalogKeys } from '../../catalog'
 import type { NewDoorToDoorBooking } from '../types'
 
 /** The web and the panel send it to different endpoints. */
-export function useCreateDoorToDoorBooking(
-  createBooking: SendBooking<NewDoorToDoorBooking, CreatedBooking>,
+export function useCreateDoorToDoorBooking<T extends CreatedBooking>(
+  createBooking: SendBooking<NewDoorToDoorBooking, T>,
 ) {
   return useCreateBooking(createBooking, catalogKeys.all)
 }

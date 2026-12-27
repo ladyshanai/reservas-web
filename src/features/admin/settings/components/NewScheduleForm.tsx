@@ -6,7 +6,9 @@ import { Alert, Button, CardHeader, FormSection, SelectField } from '../../../..
 import { useCreateSchedule } from '../hooks/useSettings'
 import { DAY_LABELS, DAYS } from '../../../../shared/format/weekdays'
 import { newScheduleSchema, toScheduleValues, type NewScheduleFormValues } from '../schemas'
-import type { DayOfWeek } from '../types'
+import { routeOptions } from '../routeOptions'
+import type { ScheduleKind } from '../scheduleKind'
+import type { DayOfWeek, Route } from '../types'
 import { ScheduleFields } from './ScheduleFields'
 
 const DAY_OPTIONS = [
@@ -16,10 +18,12 @@ const DAY_OPTIONS = [
 
 export interface NewScheduleFormProps {
   readonly offeringId: number
-  readonly hasFixedTime: boolean
+  readonly kind: ScheduleKind
+  readonly routes: readonly Route[]
 }
 
-export function NewScheduleForm({ offeringId, hasFixedTime }: NewScheduleFormProps) {
+export function NewScheduleForm({ offeringId, kind, routes }: NewScheduleFormProps) {
+  const { hasFixedTime } = kind
   const create = useCreateSchedule(offeringId, hasFixedTime)
   const {
     register,
@@ -28,8 +32,8 @@ export function NewScheduleForm({ offeringId, hasFixedTime }: NewScheduleFormPro
     reset,
     formState: { errors },
   } = useForm<NewScheduleFormValues>({
-    resolver: zodResolver(newScheduleSchema(hasFixedTime)),
-    defaultValues: { dayOfWeek: '', departureTime: '', route: '', capacity: '' },
+    resolver: zodResolver(newScheduleSchema(kind)),
+    defaultValues: { dayOfWeek: '', departureTime: '', routeId: '', capacity: '' },
   })
 
   const onSubmit = handleSubmit(({ dayOfWeek, ...values }) =>
@@ -38,7 +42,7 @@ export function NewScheduleForm({ offeringId, hasFixedTime }: NewScheduleFormPro
       {
         onSuccess: () => reset(),
         onError: (error) =>
-          applyFieldErrors(error, ['dayOfWeek', 'departureTime', 'route', 'capacity'], setError),
+          applyFieldErrors(error, ['dayOfWeek', 'departureTime', 'routeId', 'capacity'], setError),
       },
     ),
   )
@@ -65,10 +69,11 @@ export function NewScheduleForm({ offeringId, hasFixedTime }: NewScheduleFormPro
           <ScheduleFields
             fields={{
               departureTime: register('departureTime'),
-              route: register('route'),
+              routeId: register('routeId'),
               capacity: register('capacity'),
             }}
-            hasFixedTime={hasFixedTime}
+            kind={kind}
+            routes={routeOptions(routes, 'Sin recorrido')}
             errors={errors}
           />
         </FormSection>

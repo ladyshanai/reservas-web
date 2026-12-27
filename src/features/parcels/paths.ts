@@ -1,1 +1,3 @@
-export const NEW_PARCEL_PATH = '/enviar-paquete'
+import { SERVICES } from '../services/services'
+
+export const NEW_PARCEL_PATH = SERVICES.PARCEL.bookingPath

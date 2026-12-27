@@ -6,9 +6,13 @@ import type { AdminSlot } from '../types'
 /** From here on there are few seats left. */
 const HIGH_PERCENT = 75
 
-/** "2 de 4 lugares · 2 libres" with a bar. Seats held by a pending payment count as taken. */
+/**
+ * "2 de 4 lugares · 2 libres" with a bar. Seats held by a pending payment count as taken. Nothing on
+ * departures without seats.
+ */
 export function OccupancyBar({ slot }: { readonly slot: AdminSlot }) {
   const now = useNow()
+  if (slot.capacity === null) return null
   const free = freeSeats(slot)
   const isFull = free === 0
   const percent = slot.capacity === 0 ? 0 : Math.min(100, (slot.bookedSeats / slot.capacity) * 100)

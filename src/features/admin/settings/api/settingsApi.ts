@@ -1,11 +1,20 @@
 import { apiRequest } from '../../../../shared/api'
-import type { AffectedBooking } from '../../types'
+import type {
+  AdminOffering,
+  AffectedBooking,
+  OfferingBookingRules,
+  OfferingStatus,
+} from '../../types'
 import type {
   BlockedDays,
   BlockedPeriod,
+  CompanyBookingRules,
   CompanyContact,
+  CompanyProfile,
+  CompanyProfileValues,
   DayOfWeek,
   NewBlockedPeriod,
+  NewRate,
   Rate,
   Schedule,
   ScheduleChange,
@@ -13,6 +22,26 @@ import type {
 } from '../types'
 
 const BASE = '/admin'
+
+// ---------------------------------------------------------------- services
+
+export function changeOfferingStatus(
+  offeringId: number,
+  status: OfferingStatus,
+): Promise<AdminOffering> {
+  return apiRequest<AdminOffering>(`${BASE}/offerings/${offeringId}`, {
+    method: 'PATCH',
+    body: { status },
+  })
+}
+
+/** shared: it travels on the departures of another service; if not, on its own. Only while disabled. */
+export function changeDepartures(offeringId: number, shared: boolean): Promise<AdminOffering> {
+  return apiRequest<AdminOffering>(`${BASE}/offerings/${offeringId}/departures`, {
+    method: 'PUT',
+    body: { shared },
+  })
+}
 
 // ---------------------------------------------------------------- blocked periods
 
@@ -48,10 +77,7 @@ export function getRateHistory(offeringId: number, signal?: AbortSignal): Promis
   return apiRequest<Rate[]>(`${BASE}/offerings/${offeringId}/rates`, { signal })
 }
 
-export function createRate(
-  offeringId: number,
-  rate: { readonly variant: string; readonly amount: number; readonly validFrom: string },
-): Promise<Rate> {
+export function createRate(offeringId: number, rate: NewRate): Promise<Rate> {
   return apiRequest<Rate>(`${BASE}/offerings/${offeringId}/rates`, { method: 'POST', body: rate })
 }
 
@@ -97,6 +123,49 @@ export function setScheduleActive(scheduleId: number, active: boolean): Promise<
     method: 'PATCH',
     body: { active },
   })
+}
+
+// ---------------------------------------------------------------- booking rules
+
+export function getBookingRules(signal?: AbortSignal): Promise<CompanyBookingRules> {
+  return apiRequest<CompanyBookingRules>(`${BASE}/company/booking-rules`, { signal })
+}
+
+export function updateBookingRules(rules: CompanyBookingRules): Promise<CompanyBookingRules> {
+  return apiRequest<CompanyBookingRules>(`${BASE}/company/booking-rules`, {
+    method: 'PUT',
+    body: rules,
+  })
+}
+
+export function updateOfferingRules(
+  offeringId: number,
+  rules: OfferingBookingRules,
+): Promise<OfferingBookingRules> {
+  return apiRequest<OfferingBookingRules>(`${BASE}/offerings/${offeringId}/booking-rules`, {
+    method: 'PUT',
+    body: rules,
+  })
+}
+
+// ---------------------------------------------------------------- brand
+
+export function getCompanyProfile(signal?: AbortSignal): Promise<CompanyProfile> {
+  return apiRequest<CompanyProfile>(`${BASE}/company/profile`, { signal })
+}
+
+export function updateCompanyProfile(profile: CompanyProfileValues): Promise<CompanyProfile> {
+  return apiRequest<CompanyProfile>(`${BASE}/company/profile`, { method: 'PUT', body: profile })
+}
+
+export function uploadLogo(file: File): Promise<CompanyProfile> {
+  const form = new FormData()
+  form.append('logo', file)
+  return apiRequest<CompanyProfile>(`${BASE}/company/logo`, { method: 'PUT', body: form })
+}
+
+export function removeLogo(): Promise<CompanyProfile> {
+  return apiRequest<CompanyProfile>(`${BASE}/company/logo`, { method: 'DELETE' })
 }
 
 // ---------------------------------------------------------------- contact

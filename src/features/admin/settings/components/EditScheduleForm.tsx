@@ -6,35 +6,47 @@ import { formatTime, formatWeekdayDate } from '../../../../shared/format/dates'
 import { Alert, Button, FormSection } from '../../../../shared/ui'
 import { conflictDetails } from '../conflictDetails'
 import { useUpdateSchedule } from '../hooks/useSettings'
+import { routeOptions } from '../routeOptions'
+import type { ScheduleKind } from '../scheduleKind'
 import { scheduleMove } from '../scheduleMove'
 import { scheduleSchema, toScheduleValues, type ScheduleFormValues } from '../schemas'
-import type { Schedule, ScheduleChange, ScheduleValues } from '../types'
+import type { Route, Schedule, ScheduleChange, ScheduleValues } from '../types'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog'
 import { ScheduleFields } from './ScheduleFields'
 
 export interface EditScheduleFormProps {
   readonly schedule: Schedule
+  readonly kind: ScheduleKind
+  readonly routes: readonly Route[]
   readonly onDone: (change: ScheduleChange) => void
   readonly onCancel: () => void
 }
 
-export function EditScheduleForm({ schedule, onDone, onCancel }: EditScheduleFormProps) {
-  const hasFixedTime = schedule.departureTime !== null
+export function EditScheduleForm({
+  schedule,
+  kind,
+  routes,
+  onDone,
+  onCancel,
+}: EditScheduleFormProps) {
+  const { hasFixedTime, hasSeats } = kind
+  const moveTo = (values: ScheduleValues) =>
+    scheduleMove(schedule, values, routes.find(({ id }) => id === values.routeId)?.name ?? null)
   const update = useUpdateSchedule(schedule.id)
   /** Valid values that move the departures, waiting for the confirmation. */
   const [draft, setDraft] = useState<ScheduleValues | null>(null)
-  const move = draft && scheduleMove(schedule, draft)
+  const move = draft && moveTo(draft)
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors },
   } = useForm<ScheduleFormValues>({
-    resolver: zodResolver(scheduleSchema(hasFixedTime)),
+    resolver: zodResolver(scheduleSchema(kind)),
     defaultValues: {
       departureTime: schedule.departureTime ? formatTime(schedule.departureTime) : '',
-      route: schedule.route ?? '',
-      capacity: schedule.capacity === null ? '' : String(schedule.capacity),
+      routeId: schedule.routeId === null ? '' : String(schedule.routeId),
+      capacity: schedule.capacity === null || !hasSeats ? '' : String(schedule.capacity),
     },
   })
   const conflict = conflictDetails(update.error)
@@ -42,13 +54,14 @@ export function EditScheduleForm({ schedule, onDone, onCancel }: EditScheduleFor
   const save = (values: ScheduleValues) =>
     update.mutate(values, {
       onSuccess: onDone,
-      onError: (error) => applyFieldErrors(error, ['departureTime', 'route', 'capacity'], setError),
+      onError: (error) =>
+        applyFieldErrors(error, ['departureTime', 'routeId', 'capacity'], setError),
       // An error shows on the form, behind the dialog.
       onSettled: () => setDraft(null),
     })
   const onSubmit = handleSubmit((formValues) => {
     const values = toScheduleValues(formValues)
-    if (scheduleMove(schedule, values) === null) {
+    if (moveTo(values) === null) {
       save(values)
     } else {
       update.reset()
@@ -81,10 +94,11 @@ export function EditScheduleForm({ schedule, onDone, onCancel }: EditScheduleFor
           <ScheduleFields
             fields={{
               departureTime: register('departureTime'),
-              route: register('route'),
+              routeId: register('routeId'),
               capacity: register('capacity'),
             }}
-            hasFixedTime={hasFixedTime}
+            kind={kind}
+            routes={routeOptions(routes, 'Sin recorrido', schedule.routeId)}
             errors={errors}
           />
         </FormSection>

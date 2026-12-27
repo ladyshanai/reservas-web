@@ -1,4 +1,5 @@
 import { Alert, ConfirmButton } from '../../../shared/ui'
+import { useIsAdmin } from '../../auth'
 import { useCancelDoorToDoorBooking } from '../hooks/useAdmin'
 import type { DoorToDoorBooking } from '../types'
 import { refundNote } from '../refundNote'
@@ -17,6 +18,7 @@ export interface DoorToDoorBookingActionsProps {
 /** What the company can do with a booking: collect it while unpaid, cancel it before it leaves, or refund it. */
 export function DoorToDoorBookingActions({ booking, hasLeft }: DoorToDoorBookingActionsProps) {
   const cancel = useCancelDoorToDoorBooking(booking.bookingId)
+  const isAdmin = useIsAdmin()
   const isUnpaid = booking.status === 'PENDING_PAYMENT'
   const canCancel = !hasLeft && (isUnpaid || booking.status === 'CONFIRMED')
   const amount = isUnpaid ? booking.appliedPrice : null
@@ -40,13 +42,16 @@ export function DoorToDoorBookingActions({ booking, hasLeft }: DoorToDoorBooking
             bookingId={booking.bookingId}
             customerName={booking.customer.name}
             amount={amount}
+            chosenMethod={booking.paymentMethod}
           />
         )}
         {canCancel && (
           <ConfirmButton
             label="Cancelar reserva"
             question={
-              isUnpaid ? CANCEL_QUESTION : `${CANCEL_QUESTION} ${refundNote(booking.payment)}`
+              isUnpaid
+                ? CANCEL_QUESTION
+                : `${CANCEL_QUESTION} ${refundNote(booking.payment, isAdmin)}`
             }
             confirmLabel="Sí, cancelar"
             variant="danger-ghost"

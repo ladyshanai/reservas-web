@@ -1,3 +1,6 @@
+export { PaymentMethodField } from './components/PaymentMethodField'
 export { PaymentPrompt } from './components/PaymentPrompt'
 export { PaymentResultPage } from './pages/PaymentResultPage'
+export { usePaymentMethods, useRefreshPaymentMethods } from './hooks/usePaymentMethods'
+export { bookLabel, methodToUse, paymentMethodRule } from './methodChoice'
 export { PAYMENT_RESULT_PATH } from './paths'

@@ -5,7 +5,7 @@ import {
   type ProblemDetail,
 } from './ApiError'
 import { API_BASE_PATH } from './config'
-import { CSRF_HEADER_NAME, getCsrfToken } from './csrf'
+import { CSRF_HEADER_NAME, getCsrfToken, readCsrfToken } from './csrf'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -14,8 +14,12 @@ export interface RequestOptions {
   /** Plain objects are sent as JSON; FormData is sent as multipart (photo uploads). */
   readonly body?: unknown
   readonly signal?: AbortSignal
+  /** How to use the browser's cache; by default, as the backend says. */
+  readonly cache?: RequestCache
   /** UUID of the request: sent again with the same one, the backend does not repeat its effect. */
   readonly idempotencyKey?: string
+  /** Random secret that proves a repeated request is from who sent the first one. Only in memory, never logged. */
+  readonly retrySecret?: string
 }
 
 const SAFE_METHODS: ReadonlySet<HttpMethod> = new Set(['GET'])
@@ -39,22 +43,33 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (options.idempotencyKey) {
     headers.set('Idempotency-Key', options.idempotencyKey)
   }
+  if (options.retrySecret) {
+    headers.set('Booking-Retry-Secret', options.retrySecret)
+  }
 
-  let response: Response
-  try {
-    if (!SAFE_METHODS.has(method)) {
-      const csrfToken = await getCsrfToken()
-      if (csrfToken) {
-        headers.set(CSRF_HEADER_NAME, csrfToken)
-      }
+  const send = async (canRetry: boolean): Promise<Response> => {
+    const csrfToken = SAFE_METHODS.has(method) ? null : await getCsrfToken()
+    if (csrfToken) {
+      headers.set(CSRF_HEADER_NAME, csrfToken)
     }
-    response = await fetch(`${API_BASE_PATH}${path}`, {
+    const response = await fetch(`${API_BASE_PATH}${path}`, {
       method,
       headers,
       body,
       signal: options.signal,
+      cache: options.cache,
       credentials: 'same-origin',
     })
+    // On a first visit every answer brings its own CSRF cookie: one that arrived meanwhile makes the backend refuse
+    // this request before doing anything, so it is safe to send it again with the new token.
+    const isStaleToken =
+      response.status === 403 && csrfToken !== null && readCsrfToken() !== csrfToken
+    return isStaleToken && canRetry ? send(false) : response
+  }
+
+  let response: Response
+  try {
+    response = await send(true)
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw error

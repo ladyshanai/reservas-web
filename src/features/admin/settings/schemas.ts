@@ -2,8 +2,11 @@ import { z } from 'zod'
 import { isIsoDate } from '../../../shared/format/dates'
 import { toNationalPhone } from '../../../shared/format/phone'
 import { INVALID_CUSTOMER_PHONE, optionalEmail } from '../../../shared/forms/customer'
+import { isReadablePrimary, safeColor } from '../../company'
 import { isValidAmount, requiredText } from '../../../shared/forms/fieldRules'
+import type { ScheduleKind } from './scheduleKind'
 
+const INVALID_COLOR = 'Escribí un color como #1D4ED8'
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** "today" comes from the caller, so the rule stays pure and testable. */
@@ -41,20 +44,28 @@ export function rateSchema(today: string) {
   })
 }
 
+export const routeSchema = z.object({
+  name: requiredText('El nombre es obligatorio', 80),
+  origin: requiredText('El origen es obligatorio', 80),
+  destination: requiredText('El destino es obligatorio', 80),
+  onRequest: z.boolean(),
+})
+
 const departureTime = z.string().regex(TIME_PATTERN, 'Indicá una hora válida')
 const capacity = z.string().regex(/^[1-9]\d{0,2}$/, 'Indicá un cupo mayor a cero')
 
-/** A fixed departure needs time and capacity; without one, the time is agreed per trip. */
-export function scheduleSchema(hasFixedTime: boolean) {
+/** A fixed departure needs time and, if it has seats, capacity; without a time, it is agreed per trip. */
+export function scheduleSchema({ hasFixedTime, hasSeats }: ScheduleKind) {
   return z.object({
     departureTime: hasFixedTime ? departureTime : z.literal(''),
-    route: z.string().trim().max(80, 'Admite hasta 80 caracteres'),
-    capacity: hasFixedTime ? capacity : z.union([z.literal(''), capacity]),
+    /** Id of the route, or "". */
+    routeId: z.string(),
+    capacity: hasFixedTime && hasSeats ? capacity : z.union([z.literal(''), capacity]),
   })
 }
 
-export function newScheduleSchema(hasFixedTime: boolean) {
-  return scheduleSchema(hasFixedTime).extend({
+export function newScheduleSchema(kind: ScheduleKind) {
+  return scheduleSchema(kind).extend({
     dayOfWeek: z.string().regex(/^[1-7]$/, 'Elegí el día'),
   })
 }
@@ -68,6 +79,37 @@ export const contactSchema = z.object({
   email: optionalEmail,
 })
 
+/** Same limits as the backend. */
+function wholeNumber(min: number, max: number) {
+  const message = `Indicá un número entre ${min} y ${max}`
+  return z.number({ error: message }).int(message).min(min, message).max(max, message)
+}
+
+export const bookingRulesSchema = z.object({
+  dailyBookingLimit: wholeNumber(1, 20),
+  paymentMinutes: wholeNumber(15, 120),
+  manualPaymentHours: wholeNumber(1, 72),
+  cancellationNoticeHours: wholeNumber(0, 72),
+})
+
+export const offeringRulesSchema = z.object({
+  windowDays: wholeNumber(1, 90),
+  minNoticeHours: wholeNumber(0, 72),
+  maxSeats: wholeNumber(1, 10),
+})
+
+const color = z.string().refine((value) => safeColor(value) !== null, INVALID_COLOR)
+
+export const profileSchema = z.object({
+  name: requiredText('El nombre es obligatorio', 120),
+  primaryColor: color.refine(
+    (value) => safeColor(value) === null || isReadablePrimary(value),
+    'Es muy claro para leerse en la web',
+  ),
+  secondaryColor: color,
+})
+
+export type ProfileFormValues = z.infer<typeof profileSchema>
 export type ContactFormValues = z.infer<typeof contactSchema>
 export type BlockedPeriodValues = z.infer<ReturnType<typeof blockedPeriodSchema>>
 export type RateValues = z.infer<ReturnType<typeof rateSchema>>
@@ -78,7 +120,7 @@ export type NewScheduleFormValues = z.infer<ReturnType<typeof newScheduleSchema>
 export function toScheduleValues(values: ScheduleFormValues) {
   return {
     departureTime: values.departureTime || undefined,
-    route: values.route.trim() || undefined,
+    routeId: values.routeId ? Number(values.routeId) : undefined,
     capacity: values.capacity ? Number(values.capacity) : undefined,
   }
 }

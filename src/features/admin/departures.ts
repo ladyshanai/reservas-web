@@ -16,6 +16,14 @@ function departureKey(offeringName: string, departureTime: string, route: string
   return [departureTime, route ?? '', offeringName].join('|')
 }
 
+/** The departures of one kind of service. */
+export function departuresOf<T extends { readonly offeringCode: string }>(
+  slots: readonly T[],
+  offeringCode: string,
+): T[] {
+  return slots.filter((slot) => slot.offeringCode === offeringCode)
+}
+
 /** Every departure of the day in order, with its bookings; departures without bookings stay too. */
 export function groupByDeparture(
   bookings: readonly DoorToDoorBooking[],
@@ -44,7 +52,12 @@ export function groupByDeparture(
 }
 
 export function freeSeats(slot: AdminSlot): number {
-  return Math.max(0, slot.capacity - slot.bookedSeats)
+  return Math.max(0, seatsOf(slot) - slot.bookedSeats)
+}
+
+/** A departure that only carries parcels has none. */
+function seatsOf({ capacity }: AdminSlot): number {
+  return capacity ?? 0
 }
 
 /** Dates and times come without time zone: they are compared with the local clock. */
@@ -75,7 +88,7 @@ export function summarizeDay(slots: readonly AgendaSlot[], now: Date): DaySummar
       .filter(({ status }) => status === 'CONFIRMED').length,
     activeDepartures: active.length,
     bookedSeats: sum(active, (slot) => slot.bookedSeats),
-    capacity: sum(active, (slot) => slot.capacity),
+    capacity: sum(active, seatsOf),
     freeSeats: upcoming.length === 0 ? null : sum(upcoming, freeSeats),
   }
 }

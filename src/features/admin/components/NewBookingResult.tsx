@@ -1,20 +1,22 @@
 import { CalendarDays, CircleDollarSign, Clock, User } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { BookingCodeCard } from '../../../shared/booking/BookingCodeCard'
-import type { BookingSummary } from '../../../shared/booking/types'
 import { formatDeadline, formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { useToday } from '../../../shared/hooks/useToday'
 import { Alert, Button, DetailList } from '../../../shared/ui'
+import type { ManualBooking } from '../types'
+import { AccessCodeButton } from './AccessCodeButton'
 
 export interface NewBookingResultProps {
-  readonly booking: BookingSummary
+  readonly created: ManualBooking
   readonly onShowDay: () => void
   readonly onAnother: () => void
 }
 
 /** The booking just made: what to tell the customer, above all the code and until when to pay. */
-export function NewBookingResult({ booking, onShowDay, onAnother }: NewBookingResultProps) {
+export function NewBookingResult({ created, onShowDay, onAnother }: NewBookingResultProps) {
+  const { booking, bookingId } = created
   const today = useToday()
   const heading = useRef<HTMLHeadingElement>(null)
   // The form is gone, and the focus with it: move it here so the result is read out.
@@ -56,9 +58,17 @@ export function NewBookingResult({ booking, onShowDay, onAnother }: NewBookingRe
         </Alert>
       )}
       <p className="text-sm text-ink-muted">
-        Pasale el código al cliente: con ese código y su teléfono paga desde «Mi reserva». Si te
-        paga a vos, registrá el cobro desde la lista.
+        Para que vea la reserva y cómo pagarla, dale acceso ahora: le dictás un código y entra desde
+        «Mi reserva». Si te paga a vos, registrá el cobro desde la lista.
       </p>
+      <div>
+        <AccessCodeButton
+          bookingId={bookingId}
+          bookingCode={booking.code}
+          customerName={booking.customer.name}
+          isNew
+        />
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onAnother}>
           Cargar otra

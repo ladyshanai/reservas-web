@@ -8,6 +8,8 @@ import { isQuotable, nextParcelStep, parcelWaitingFor } from '../parcelSteps'
 import { PARCEL_STATUS_LABELS } from '../statusLabels'
 import type { AdminParcel } from '../types'
 import { AdminCardLayout } from './AdminCardLayout'
+import { AccessCodeButton } from './AccessCodeButton'
+import { ParcelReceiptButton } from './AdminReceiptButtons'
 import { BookingCode } from './BookingCode'
 import { CancelParcelButton } from './CancelParcelButton'
 import { ContactLinks } from './ContactLinks'
@@ -46,6 +48,12 @@ export function AdminParcelCard({ item }: { readonly item: AdminParcel }) {
       <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         <ContactLinks customer={customer} />
         <BookingCode code={parcel.bookingCode} />
+        <ParcelReceiptButton item={item} />
+        <AccessCodeButton
+          bookingId={parcel.bookingId}
+          bookingCode={parcel.bookingCode}
+          customerName={customer.name}
+        />
       </div>
       {parcel.quotedPrice !== null && (
         <div>

@@ -1,10 +1,10 @@
 import { renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '../api'
-import { useBookingRequest } from './useBookingRequest'
+import { useBookingRequest, type RequestIdentity } from './useBookingRequest'
 
 const lostAnswer = () => new ApiError(0, {}, 'Sin conexión')
-const send = vi.fn<(body: { seats: number }, id?: string) => Promise<string>>()
+const send = vi.fn<(body: { seats: number }, identity?: RequestIdentity) => Promise<string>>()
 
 /** Sends and lets the waits between retries go by. */
 async function book(request: ReturnType<typeof renderRequest>, seats = 1) {
@@ -22,7 +22,8 @@ function renderRequest() {
   return result.current
 }
 
-const sentIds = () => send.mock.calls.map(([, id]) => id)
+const sentIds = () => send.mock.calls.map(([, identity]) => identity?.idempotencyKey)
+const sentSecrets = () => send.mock.calls.map(([, identity]) => identity?.retrySecret)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -33,7 +34,7 @@ afterEach(() => {
   send.mockReset()
 })
 
-it('sends again by itself, with the same identifier, when the answer is lost', async () => {
+it('sends again by itself, with the same identifier and secret, when the answer is lost', async () => {
   send.mockRejectedValueOnce(lostAnswer()).mockResolvedValueOnce('ABC')
 
   expect(await book(renderRequest())).toBe('ABC')
@@ -41,6 +42,9 @@ it('sends again by itself, with the same identifier, when the answer is lost', a
   const [first, second] = sentIds()
   expect(first).toMatch(/^[0-9a-f-]{36}$/)
   expect(second).toBe(first)
+  const [secret, sameSecret] = sentSecrets()
+  expect(secret).toMatch(/^[0-9a-f]{64}$/)
+  expect(sameSecret).toBe(secret)
 })
 
 it('gives up after two retries, and the customer can send the same request again', async () => {
@@ -71,6 +75,7 @@ it('after a success, the same data is a new booking', async () => {
   await book(request)
 
   expect(new Set(sentIds()).size).toBe(2)
+  expect(new Set(sentSecrets()).size).toBe(2)
 })
 
 it('does not retry what the backend rejected', async () => {

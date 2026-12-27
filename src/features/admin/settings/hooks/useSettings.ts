@@ -4,37 +4,53 @@ import { formatShortDate } from '../../../../shared/format/dates'
 import { formatMoney } from '../../../../shared/format/money'
 import { useToast, type ToastOptions } from '../../../../shared/ui'
 import { catalogKeys } from '../../../catalog'
-import { companyKey, type PublicCompany } from '../../../company'
+import { companyKey, refreshCompany, type PublicCompany } from '../../../company'
 import { adminKeys } from '../../hooks/useAdmin'
 import {
+  changeDepartures,
+  changeOfferingStatus,
   createBlockedPeriod,
   createRate,
   createSchedule,
   deleteBlockedPeriod,
   getBlockedPeriods,
+  getBookingRules,
   getBookingsInTheWay,
   getCompanyContact,
+  getCompanyProfile,
   getRateHistory,
   getScheduleBookings,
   getSchedules,
+  removeLogo,
   setScheduleActive,
+  updateBookingRules,
   updateCompanyContact,
+  updateCompanyProfile,
+  updateOfferingRules,
   updateSchedule,
+  uploadLogo,
 } from '../api/settingsApi'
+import type { AdminOffering, OfferingBookingRules, OfferingStatus } from '../../types'
 import { periodLabel } from '../blockedPeriod'
 import type {
   BlockedDays,
+  CompanyBookingRules,
+  CompanyProfile,
+  CompanyProfileValues,
   DayOfWeek,
   NewBlockedPeriod,
+  NewRate,
   ScheduleChange,
   ScheduleValues,
 } from '../types'
 
 export const settingsKeys = {
   blockedPeriods: [...adminKeys.all, 'blocked-periods'] as const,
+  bookingRules: [...adminKeys.all, 'booking-rules'] as const,
   bookingsInTheWay: ({ startDate, endDate, offeringId }: BlockedDays) =>
     [...adminKeys.all, 'bookings-in-the-way', startDate, endDate, offeringId ?? null] as const,
   contact: [...adminKeys.all, 'contact'] as const,
+  profile: [...adminKeys.all, 'profile'] as const,
   rates: (offeringId: number) => [...adminKeys.all, 'rates', offeringId] as const,
   scheduleBookings: (scheduleId: number) =>
     [...adminKeys.all, 'schedule-bookings', scheduleId] as const,
@@ -88,7 +104,7 @@ export function useScheduleBookings(scheduleId: number) {
  * Settings change departures, prices and free days: refresh the whole admin panel
  * and the catalog the booking pages read.
  */
-function useSettingsMutation<TVariables, TResult>(
+export function useSettingsMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
   /** Toast after a success; undefined when the page has something longer to say. */
   successToast: (result: TResult) => ToastOptions | undefined,
@@ -107,6 +123,52 @@ function useSettingsMutation<TVariables, TResult>(
         queryClient.invalidateQueries({ queryKey: catalogKeys.all }),
       ]),
   })
+}
+
+const STATUS_TOASTS: Record<OfferingStatus, (name: string) => ToastOptions> = {
+  ENABLED: (name) => ({
+    title: 'Servicio habilitado',
+    description: `La web de reservas muestra «${name}» en un minuto.`,
+  }),
+  CLOSING: (name) => ({
+    title: 'Servicio en cierre',
+    description: `«${name}» ya no recibe reservas nuevas.`,
+  }),
+  DISABLED: (name) => ({
+    title: 'Servicio deshabilitado',
+    description: `«${name}» ya no aparece en el panel. Podés volver a habilitarlo cuando quieras.`,
+  }),
+}
+
+export function useChangeOfferingStatus(offeringId: number) {
+  const queryClient = useQueryClient()
+  return useSettingsMutation(
+    (status: OfferingStatus) =>
+      changeOfferingStatus(offeringId, status).then((saved: AdminOffering) => {
+        void refreshCompany(queryClient)
+        return saved
+      }),
+    ({ name, status }) => STATUS_TOASTS[status](name),
+  )
+}
+
+/** Whether its parcels travel on the departures of another service or on their own. */
+export function useChangeDepartures(offeringId: number) {
+  const queryClient = useQueryClient()
+  return useSettingsMutation(
+    (shared: boolean) =>
+      changeDepartures(offeringId, shared).then((saved) => {
+        void refreshCompany(queryClient)
+        return saved
+      }),
+    ({ name, baseOfferingId }) =>
+      baseOfferingId === null
+        ? {
+            title: 'Salidas propias',
+            description: `Antes de habilitar «${name}», cargale sus horarios.`,
+          }
+        : { title: 'Salidas compartidas', description: `«${name}» usa las del otro servicio.` },
+  )
 }
 
 export function useCreateBlockedPeriod() {
@@ -128,7 +190,7 @@ export function useDeleteBlockedPeriod(periodId: number) {
 
 export function useCreateRate(offeringId: number) {
   return useSettingsMutation(
-    (rate: { variant: string; amount: number; validFrom: string }) => createRate(offeringId, rate),
+    (rate: NewRate) => createRate(offeringId, rate),
     (rate) => ({
       title: 'Precio cargado',
       description: `${formatMoney(rate.amount, rate.currency)} desde el ${formatShortDate(rate.validFrom)}`,
@@ -172,21 +234,91 @@ export function useCompanyContact() {
   })
 }
 
-export function useUpdateCompanyContact() {
+/** Mutation of what visitors see of the company, whose answer already has the new data. */
+function useCompanyMutation<TVariables, TResult extends Partial<PublicCompany>>(
+  mutationFn: (variables: TVariables) => Promise<TResult>,
+  successToast: ToastOptions,
+) {
   const queryClient = useQueryClient()
   return useSettingsMutation(
-    (contact: { whatsapp: string; email: string }) =>
-      updateCompanyContact(contact).then((saved) => {
-        // The public company is cached by the browser for a minute: asking again would bring the old one.
+    (variables: TVariables) =>
+      mutationFn(variables).then((saved) => {
+        // The browser keeps the public company for a minute: asking again would bring the old one.
         queryClient.setQueryData<PublicCompany>(
           companyKey(),
           (company) => company && { ...company, ...saved },
         )
         return saved
       }),
+    () => successToast,
+  )
+}
+
+export function useUpdateCompanyContact() {
+  return useCompanyMutation(
+    (contact: { whatsapp: string; email: string }) => updateCompanyContact(contact),
+    { title: 'Contacto guardado', description: 'La web de reservas lo muestra en un minuto.' },
+  )
+}
+
+export function useCompanyProfile() {
+  return useQuery({
+    queryKey: settingsKeys.profile,
+    queryFn: ({ signal }) => getCompanyProfile(signal),
+  })
+}
+
+export function useUpdateCompanyProfile() {
+  return useCompanyMutation((profile: CompanyProfileValues) => updateCompanyProfile(profile), {
+    title: 'Datos guardados',
+    description: 'La web de reservas los muestra en un minuto.',
+  })
+}
+
+export function useUploadLogo() {
+  return useCompanyMutation((file: File): Promise<CompanyProfile> => uploadLogo(file), {
+    title: 'Logo guardado',
+    description: 'La web de reservas lo muestra en un minuto.',
+  })
+}
+
+export function useRemoveLogo() {
+  return useCompanyMutation<void, CompanyProfile>(() => removeLogo(), {
+    title: 'Logo quitado',
+    description: 'En su lugar se ven las iniciales de tu empresa.',
+  })
+}
+
+export function useBookingRules() {
+  return useQuery({
+    queryKey: settingsKeys.bookingRules,
+    queryFn: ({ signal }) => getBookingRules(signal),
+  })
+}
+
+export function useUpdateBookingRules() {
+  const queryClient = useQueryClient()
+  return useSettingsMutation(
+    (rules: CompanyBookingRules) =>
+      updateBookingRules(rules).then((saved) => {
+        void refreshCompany(queryClient)
+        return saved
+      }),
     () => ({
-      title: 'Contacto guardado',
-      description: 'La web de reservas lo muestra en un minuto.',
+      title: 'Reglas guardadas',
+      description: 'Valen para las reservas que se hagan desde ahora.',
     }),
+  )
+}
+
+export function useUpdateOfferingRules({ id, name }: AdminOffering) {
+  const queryClient = useQueryClient()
+  return useSettingsMutation(
+    (rules: OfferingBookingRules) =>
+      updateOfferingRules(id, rules).then((saved) => {
+        void refreshCompany(queryClient)
+        return saved
+      }),
+    () => ({ title: 'Reglas guardadas', description: `Ya valen para «${name}».` }),
   )
 }

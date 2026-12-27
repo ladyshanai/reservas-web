@@ -1,4 +1,10 @@
-import { OFFERING_CODES, rateOn, useOfferingRates, useOfferingsWithCode } from '../../catalog'
+import {
+  OFFERING_CODES,
+  rateOn,
+  useOfferingRates,
+  useOfferingsWithCode,
+  type Departure,
+} from '../../catalog'
 import type { ParcelSize } from '../types'
 
 /**
@@ -9,7 +15,7 @@ export function useParcelBasePrices() {
   const offerings = useOfferingsWithCode(OFFERING_CODES.PARCEL)
   const rates = useOfferingRates(offerings.data?.[0]?.id ?? null)
   return {
-    priceOn: (isoDate: string, size: ParcelSize): number | null =>
-      rates.data ? (rateOn(rates.data, isoDate, size)?.amount ?? null) : null,
+    priceOn: ({ date, routeId }: Departure, size: ParcelSize): number | null =>
+      rates.data ? (rateOn(rates.data, date, { variant: size, routeId })?.amount ?? null) : null,
   }
 }

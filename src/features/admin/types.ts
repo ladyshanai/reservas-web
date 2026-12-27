@@ -1,23 +1,61 @@
+import type { PaymentMethod } from '../../shared/booking/paymentMethods'
 import type { BookingStatus } from '../../shared/booking/bookingStatus'
-import type { CustomerContact } from '../../shared/booking/types'
+import type { CreatedBooking, CustomerContact, PaymentStatus } from '../../shared/booking/types'
+import type { Offering } from '../catalog'
 import type { ExclusiveTrip } from '../exclusiveTrips'
 import type { Parcel } from '../parcels'
 import type { BookingResults } from './bookingResults'
 
+/** CLOSING: takes no new bookings, but the ones it has go on. */
+export type OfferingStatus = 'ENABLED' | 'CLOSING' | 'DISABLED'
+
+/** A service as the company manages it, with what it still has to finish. */
+export interface AdminOffering extends Offering {
+  readonly status: OfferingStatus
+  /** The service whose departures it uses (parcels), or null if it has its own. */
+  readonly baseOfferingId: number | null
+  /** The service whose departures it could use; null if it cannot choose. */
+  readonly shareableOfferingId: number | null
+  /** With any of these two it cannot be disabled. */
+  readonly unfinishedBookings: number
+  readonly owedRefunds: number
+  /** Cancelled bookings paid online and not refunded: only a warning. */
+  readonly cancelledAndPaid: number
+  /** Null if it follows the rules of its base service. */
+  readonly bookingRules: OfferingBookingRules | null
+}
+
+/** How a service is booked. */
+export interface OfferingBookingRules {
+  /** How many days ahead. */
+  readonly windowDays: number
+  /** Hours before the departure when it stops taking bookings; 0: until it leaves. */
+  readonly minNoticeHours: number
+  /** In one booking, for services with seats. */
+  readonly maxSeats: number
+}
+
 export type SlotStatus = 'ACTIVE' | 'CANCELLED'
+
+/** A booking the company just made for a customer. */
+export interface ManualBooking extends CreatedBooking {
+  readonly bookingId: number
+}
 
 export interface AdminSlot {
   readonly id: number
   readonly date: string
   readonly departureTime: string
   readonly route: string | null
-  readonly capacity: number
+  /** Null on departures that only carry parcels: they have no seats. */
+  readonly capacity: number | null
   readonly bookedSeats: number
   readonly status: SlotStatus
 }
 
 export interface AdminParcel {
   readonly customer: CustomerContact
+  readonly offeringName: string
   readonly parcel: Parcel
 }
 
@@ -49,9 +87,6 @@ export interface BookedDay {
 /** How a customer paid the company directly, outside the online payment. */
 export type ManualPaymentMethod = 'CASH' | 'TRANSFER'
 
-export type PaymentStatus =
-  'PENDING' | 'APPROVED' | 'EXPIRED' | 'TO_REFUND' | 'REFUNDED' | 'DISPUTED'
-
 /** How the payment of a booking stands; bookings nobody tried to pay have none. */
 export interface BookingPayment {
   readonly status: PaymentStatus
@@ -63,7 +98,11 @@ export interface BookingPayment {
 
 export interface AdminExclusiveTrip {
   readonly customer: CustomerContact
+  readonly offeringName: string
   readonly trip: ExclusiveTrip
+  /** Until when an unpaid trip holds its day (ISO instant). */
+  readonly paymentDueAt: string | null
+  readonly paymentMethod: PaymentMethod | null
   readonly payment: BookingPayment | null
 }
 
@@ -74,6 +113,7 @@ export interface DoorToDoorBooking {
   readonly status: BookingStatus
   readonly seats: number
   readonly customer: CustomerContact
+  readonly date: string
   readonly departureTime: string
   readonly route: string | null
   readonly offeringName: string
@@ -83,6 +123,8 @@ export interface DoorToDoorBooking {
   readonly appliedPrice: number | null
   /** Until when an unpaid booking holds its seats (ISO instant). */
   readonly paymentDueAt: string | null
+  /** How its customer chose to pay; null if the company made the booking. */
+  readonly paymentMethod: PaymentMethod | null
   readonly payment: BookingPayment | null
 }
 
@@ -95,6 +137,8 @@ export interface AgendaPassenger {
 /** A departure of the day and whether it still takes parcels (only what the panel uses). */
 export interface AgendaSlot {
   readonly slot: AdminSlot
+  /** Kind of service it belongs to (see OFFERING_CODES). */
+  readonly offeringCode: string
   readonly offeringName: string
   readonly passengers: readonly AgendaPassenger[]
   /** The company no longer takes new parcels on this departure. */

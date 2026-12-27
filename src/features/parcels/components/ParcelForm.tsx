@@ -17,7 +17,8 @@ import {
   TextAreaField,
   TextField,
 } from '../../../shared/ui'
-import type { Slot } from '../../catalog'
+import type { Departure } from '../../catalog'
+import { CancellationTerms, useMessageChannels } from '../../company'
 import { useCreateParcel } from '../hooks/useParcels'
 import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../labels'
 import { BasePrices } from './BasePrices'
@@ -25,9 +26,9 @@ import { parseAmount } from '../../../shared/forms/fieldRules'
 import { parcelSchema, type ParcelFormValues } from '../schemas'
 
 export interface ParcelFormProps {
-  readonly slot: Slot
+  readonly slot: Departure
   /** Gets the new booking and where its code was sent. */
-  readonly onRequested: (created: CreatedBooking, codeSentBy: ContactChannel) => void
+  readonly onRequested: (created: CreatedBooking, codeSentBy: ContactChannel | null) => void
 }
 
 const TYPE_OPTIONS = Object.entries(PARCEL_TYPE_LABELS).map(([value, label]) => ({ value, label }))
@@ -48,6 +49,7 @@ const SERVER_FIELDS = [
 ] as const
 
 export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
+  const channels = useMessageChannels()
   const createParcel = useCreateParcel()
   const {
     register,
@@ -77,13 +79,13 @@ export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
     createParcel.mutate(
       {
         ...values,
-        customer: toNewCustomer(customer),
+        customer: toNewCustomer(customer, channels),
         slotId: slot.id,
         // The backend rejects an amount on a parcel that is not a cash envelope.
         declaredAmount: values.cashEnvelope ? parseAmount(declaredAmount) : undefined,
       },
       {
-        onSuccess: (created, request) => onRequested(created, request.customer.notifyBy),
+        onSuccess: (created, request) => onRequested(created, request.customer.notifyBy ?? null),
         onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
       },
     )
@@ -105,7 +107,7 @@ export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
           error={errors.size?.message}
           {...register('size')}
         />
-        <BasePrices date={slot.date} />
+        <BasePrices departure={slot} />
         <TextAreaField
           label="¿Qué es?"
           hint="Por ejemplo: caja con ropa, documentos, repuesto."
@@ -167,10 +169,11 @@ export function ParcelForm({ slot, onRequested }: ParcelFormProps) {
           {...register('recipientPhone')}
         />
       </FormSection>
-      <CustomerFields register={register} errors={errors} />
+      <CustomerFields register={register} errors={errors} channels={channels} />
       <Alert tone="info">
         La empresa te va a pasar el precio final. Después de pedirlo vas a poder agregar fotos.
       </Alert>
+      <CancellationTerms date={slot.date} time={slot.departureTime} />
       <Button type="submit" size="lg" fullWidth isLoading={createParcel.isPending}>
         Pedir cotización
       </Button>

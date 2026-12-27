@@ -2,12 +2,16 @@ import { CalendarDays, Car, Users } from 'lucide-react'
 import { StatusBadge } from '../../../shared/booking/StatusBadge'
 import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
+import { useToday } from '../../../shared/hooks/useToday'
 import { DetailList } from '../../../shared/ui'
-import { TRIP_DIRECTION_LABELS, type ExclusiveTrip } from '../../exclusiveTrips'
+import type { ExclusiveTrip } from '../../exclusiveTrips'
 import { TRIP_STATUS_LABELS } from '../statusLabels'
 import { hasTripActions, tripWaitingFor } from '../tripSteps'
 import type { AdminExclusiveTrip } from '../types'
+import { unpaidText } from '../unpaidText'
 import { AdminCardLayout } from './AdminCardLayout'
+import { AccessCodeButton } from './AccessCodeButton'
+import { ExclusiveTripReceiptButton } from './AdminReceiptButtons'
 import { BookingCode } from './BookingCode'
 import { ContactLinks } from './ContactLinks'
 import { ExclusiveTripActions } from './ExclusiveTripActions'
@@ -22,7 +26,7 @@ function timeOf({ requestedTime, agreedTime }: ExclusiveTrip): string {
   return agreedTime === null ? requested : `${formatTime(agreedTime)} (pidió ${requested})`
 }
 
-function actionsOf({ trip, customer, payment }: AdminExclusiveTrip) {
+function actionsOf({ trip, customer, payment, paymentMethod }: AdminExclusiveTrip) {
   if (payment?.refundable && trip.quotedPrice !== null) {
     return (
       <RefundButton
@@ -39,6 +43,7 @@ function actionsOf({ trip, customer, payment }: AdminExclusiveTrip) {
           bookingId={trip.bookingId}
           customerName={customer.name}
           amount={trip.quotedPrice}
+          chosenMethod={paymentMethod}
         />
       </div>
     )
@@ -47,7 +52,8 @@ function actionsOf({ trip, customer, payment }: AdminExclusiveTrip) {
 }
 
 export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusiveTrip }) {
-  const { trip, customer, payment } = item
+  const { trip, customer, payment, paymentDueAt, paymentMethod } = item
+  const today = useToday()
   const waitingFor = tripWaitingFor(trip.status)
 
   return (
@@ -61,6 +67,12 @@ export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusive
       <div className="-mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         <ContactLinks customer={customer} />
         <BookingCode code={trip.bookingCode} />
+        <ExclusiveTripReceiptButton item={item} />
+        <AccessCodeButton
+          bookingId={trip.bookingId}
+          bookingCode={trip.bookingCode}
+          customerName={customer.name}
+        />
       </div>
       {trip.quotedPrice !== null && (
         <div>
@@ -68,7 +80,11 @@ export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusive
             <span className="sr-only">Precio: </span>
             {formatMoney(trip.quotedPrice)}
           </p>
-          {waitingFor && <p className="text-sm text-ink-muted">{waitingFor}</p>}
+          {waitingFor && (
+            <p className="text-sm text-ink-muted">
+              {waitingFor} {unpaidText(paymentMethod, paymentDueAt, today)}
+            </p>
+          )}
         </div>
       )}
       <PaymentNotice payment={payment} />
@@ -96,7 +112,7 @@ export function AdminExclusiveTripCard({ item }: { readonly item: AdminExclusive
                 trip.flightCode ? ` · Vuelo ${trip.flightCode}` : ''
               }`,
             },
-            { icon: Car, label: 'Tipo de viaje', value: TRIP_DIRECTION_LABELS[trip.direction] },
+            trip.route !== null && { icon: Car, label: 'Recorrido', value: trip.route },
           ]}
         />
       </div>

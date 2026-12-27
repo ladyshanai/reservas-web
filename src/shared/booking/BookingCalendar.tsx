@@ -15,6 +15,8 @@ export interface BookingCalendarProps {
   /** Query key prefix of the service; the month range is appended. Invalidating the prefix refreshes it. */
   readonly queryKey: readonly unknown[]
   readonly fetchDays: (range: DateRange, signal: AbortSignal) => Promise<CalendarDay[]>
+  /** Last bookable day, counted from today; the furthest possible when it is not known. */
+  readonly daysAhead?: number
   readonly selectedDate: string | null
   /** Only called for available (green) days. */
   readonly onSelect: (isoDate: string) => void
@@ -24,11 +26,12 @@ export interface BookingCalendarProps {
 export function BookingCalendar({
   queryKey,
   fetchDays,
+  daysAhead,
   selectedDate,
   onSelect,
 }: BookingCalendarProps) {
   const today = useToday()
-  const months = useMemo(() => bookingMonths(today), [today])
+  const months = useMemo(() => bookingMonths(today, daysAhead), [today, daysAhead])
   const [month, setMonth] = useState(() => startOfMonth(today))
   const range = monthRange(month)
   const days = useQuery({
@@ -51,7 +54,9 @@ export function BookingCalendar({
       {days.isPending && <Spinner label="Cargando días…" />}
       {days.isError && <Alert tone="error">{days.error.message}</Alert>}
       {days.data?.length === 0 && (
-        <Alert tone="info">No hay días con servicio en este mes. Probá con el siguiente.</Alert>
+        <Alert tone="info">
+          No hay días con servicio en este mes.{month < months.last && ' Probá con el siguiente.'}
+        </Alert>
       )}
     </div>
   )

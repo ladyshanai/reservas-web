@@ -1,8 +1,8 @@
 import { setupServer } from 'msw/node'
-import { publicCompany } from './handlers'
+import { companyServices, publicCompany, setupSteps } from './handlers'
 
 /**
- * Fake backend for tests. Every page loads the company's brand, so that handler is always on;
+ * Fake backend for tests. Every page loads the company's brand, and every page of the panel its services, so those handlers are always on;
  * each test adds the rest with server.use(...).
  */
-export const server = setupServer(publicCompany)
+export const server = setupServer(publicCompany, companyServices, setupSteps())

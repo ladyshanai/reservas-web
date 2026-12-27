@@ -16,13 +16,14 @@ import {
   Spinner,
   Stepper,
 } from '../../../shared/ui'
-import { SlotSummary } from '../../catalog/components/SlotSummary'
-import { SlotPicker } from '../../catalog'
+import { OFFERING_CODES, SlotPicker, SlotSummary } from '../../catalog'
+import { usePublicOffering } from '../../company'
 import { getParcelCalendar } from '../api/parcelsApi'
 import { ParcelForm } from '../components/ParcelForm'
 import { parcelKeys, useParcelSlots } from '../hooks/useParcels'
 
 export function NewParcelPage() {
+  const service = usePublicOffering(OFFERING_CODES.PARCEL)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   return (
@@ -42,6 +43,7 @@ export function NewParcelPage() {
         <BookingCalendar
           queryKey={parcelKeys.calendar}
           fetchDays={getParcelCalendar}
+          daysAhead={service?.windowDays}
           selectedDate={selectedDate}
           onSelect={setSelectedDate}
         />

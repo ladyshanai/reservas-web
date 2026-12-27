@@ -12,8 +12,8 @@ Consume la API de `reservas-api`.
 
 ```bash
 npm install
-cp .env.example .env   # define la empresa (VITE_COMPANY_SLUG) y la URL del backend
-npm run dev            # abre http://localhost:5173
+cp .env.example .env   # la URL del backend y la empresa que se ve en localhost:5173
+npm run dev            # abre http://localhost:5173 (otra empresa: http://su-direccion.localhost:5173)
 ```
 
 En desarrollo, Vite reenvía todo lo que empieza con `/api` al backend. Así el navegador ve

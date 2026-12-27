@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
@@ -32,6 +32,7 @@ const ana = { name: 'Ana Pérez', phone: '2474 111222', email: null }
 function parcel(overrides: Partial<Parcel> = {}): AdminParcel {
   return {
     customer: ana,
+    offeringName: 'Paquetería',
     parcel: {
       id: 7,
       bookingId: 70,
@@ -40,6 +41,7 @@ function parcel(overrides: Partial<Parcel> = {}): AdminParcel {
       type: 'SHIPMENT',
       date: '2026-12-14',
       departureTime: '03:00:00',
+      routeId: 1,
       route: 'Rojas a Capital',
       originAddress: 'San Martín 123',
       destinationAddress: 'Corrientes 456',
@@ -64,6 +66,9 @@ function trip(
 ): AdminExclusiveTrip {
   return {
     customer: ana,
+    offeringName: 'Viaje exclusivo',
+    paymentDueAt: null,
+    paymentMethod: null,
     payment,
     trip: {
       id: 5,
@@ -73,7 +78,7 @@ function trip(
       date: '2026-12-15',
       requestedTime: '08:30:00',
       agreedTime: null,
-      direction: 'OUTBOUND',
+      route: 'Ida a Capital',
       originAddress: 'San Martín 123',
       destinationAddress: 'Ezeiza',
       passengers: 2,
@@ -95,6 +100,7 @@ function agendaSlot(overrides: Partial<AgendaSlot> = {}): AgendaSlot {
       bookedSeats: 2,
       status: 'ACTIVE',
     },
+    offeringCode: 'DOOR_TO_DOOR',
     offeringName: 'Puerta a puerta',
     passengers: [{ bookingId: 1, status: 'CONFIRMED' }],
     parcelsClosed: false,
@@ -109,6 +115,7 @@ function doorToDoorBooking(overrides: Partial<DoorToDoorBooking> = {}): DoorToDo
     status: 'CONFIRMED',
     seats: 2,
     customer: { ...ana, email: 'ana@example.com' },
+    date: '2026-12-14',
     departureTime: '03:00:00',
     route: 'Rojas a Capital',
     offeringName: 'Puerta a puerta',
@@ -117,21 +124,19 @@ function doorToDoorBooking(overrides: Partial<DoorToDoorBooking> = {}): DoorToDo
     flightCode: 'AR1234',
     appliedPrice: 30000,
     paymentDueAt: null,
+    paymentMethod: null,
     payment: null,
     ...overrides,
   }
 }
 
-const parcelOffering = { id: 2, code: 'PARCEL', name: 'Paquetería', pricingMode: 'QUOTED' }
-
 const asAdmin = [
   loggedInAs(admin),
   csrfHandler,
-  http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([parcelOffering])),
-  http.get(`${PUBLIC}/offerings/2/rates`, () =>
+  http.get(`${API}/admin/offerings/2/rates`, () =>
     HttpResponse.json([
-      { variant: 'MEDIUM', amount: 6000, currency: 'ARS', validFrom: '2026-12-01' },
-      { variant: 'SMALL', amount: 3000, currency: 'ARS', validFrom: '2026-12-01' },
+      { variant: 'MEDIUM', routeId: null, amount: 6000, currency: 'ARS', validFrom: '2026-12-01' },
+      { variant: 'SMALL', routeId: null, amount: 3000, currency: 'ARS', validFrom: '2026-12-01' },
     ]),
   ),
 ]
@@ -297,11 +302,6 @@ describe('admin door to door', () => {
     freezeToday()
     const ranges: string[] = []
     server.use(
-      http.get(`${PUBLIC}/offerings`, () =>
-        HttpResponse.json([
-          { id: 1, code: 'DOOR_TO_DOOR', name: 'Puerta a puerta', pricingMode: 'FIXED' },
-        ]),
-      ),
       http.get(`${PUBLIC}/offerings/1/calendar`, ({ request }) => {
         const params = new URL(request.url).searchParams
         ranges.push(`${params.get('from')} ${params.get('to')}`)
@@ -914,7 +914,12 @@ describe('admin parcels', () => {
     expect(router.state.location.search).toBe('?estado=REQUESTED&pagina=2')
 
     searches.length = 0
-    await user.type(screen.getByLabelText('Buscar'), 'cliente 45')
+    // All the keys in one go: the pause that starts the search only counts real time, and a slow machine
+    // could take longer than that between two keys.
+    const searchField = screen.getByLabelText('Buscar')
+    for (let typed = 1; typed <= 'cliente 45'.length; typed++) {
+      fireEvent.change(searchField, { target: { value: 'cliente 45'.slice(0, typed) } })
+    }
     expect(await screen.findByRole('article', { name: 'Envío de Cliente 45' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1))
     expect(router.state.location.search).toBe('?estado=REQUESTED')
@@ -1111,7 +1116,7 @@ describe('admin navigation', () => {
       'page',
     )
 
-    await user.click(within(nav).getByRole('link', { name: 'Paquetes' }))
+    await user.click(await within(nav).findByRole('link', { name: 'Paquetes' }))
 
     expect(await screen.findByText('Todavía no hay paquetes.')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/paquetes')

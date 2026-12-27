@@ -9,11 +9,13 @@ export interface RateSummaryProps {
   readonly option: RateOption
   /** Prices of this option only. */
   readonly rates: readonly Rate[]
+  /** What is charged while there is none of these: the price of every route. */
+  readonly fallback?: Rate | null
   readonly today: string
 }
 
 /** One price at a glance: what is charged today and what comes next. */
-export function RateSummary({ option, rates, today }: RateSummaryProps) {
+export function RateSummary({ option, rates, fallback = null, today }: RateSummaryProps) {
   const { current, upcoming } = rateTimeline(rates, today)
   return (
     <section
@@ -33,6 +35,13 @@ export function RateSummary({ option, rates, today }: RateSummaryProps) {
                 Desde el {formatShortDate(current.validFrom)}
               </span>
             </div>
+          </>
+        ) : fallback ? (
+          <>
+            <p className="text-3xl font-semibold tracking-tight text-ink">
+              {formatMoney(fallback.amount, fallback.currency)}
+            </p>
+            <span className="text-sm text-ink-muted">Usa el precio de todos los recorridos</span>
           </>
         ) : (
           <Badge tone="warning">Sin precio vigente</Badge>

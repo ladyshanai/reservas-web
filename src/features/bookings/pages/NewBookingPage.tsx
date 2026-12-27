@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { BookingCalendar } from '../../../shared/booking/BookingCalendar'
 import type { DateRange } from '../../../shared/booking/calendar'
 import { confirmationState } from '../../../shared/booking/confirmation'
+import { isPaidDirectly } from '../../../shared/booking/paymentMethods'
 import { formatDayTitle } from '../../../shared/format/dates'
 import { BOOKING_CONFIRMED_PATH } from '../../../shared/routing/paths'
 import { PAID_BOOKING_STEPS, formStep } from '../../../shared/booking/bookingSteps'
@@ -26,10 +27,12 @@ import {
   OFFERING_CODES,
   useOfferingsWithCode,
 } from '../../catalog'
+import { usePublicOffering } from '../../company'
 
 export function NewBookingPage() {
   const navigate = useNavigate()
   const offerings = useOfferingsWithCode(OFFERING_CODES.DOOR_TO_DOOR)
+  const service = usePublicOffering(OFFERING_CODES.DOOR_TO_DOOR)
   const [chosenOfferingId, setChosenOfferingId] = useState<number | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
@@ -52,7 +55,7 @@ export function NewBookingPage() {
       <PageHeader
         before={<BackLink to="/">Volver a servicios</BackLink>}
         title="Reservar viaje"
-        description="Elegí el día, la salida y completá tus datos. Te guardamos el lugar mientras pagás."
+        description="Elegí el día, la salida y completá tus datos. Te guardamos el lugar hasta que pagues."
       />
       <Stepper steps={PAID_BOOKING_STEPS} current={formStep(selectedDate)} />
 
@@ -83,6 +86,7 @@ export function NewBookingPage() {
             key={offeringId}
             queryKey={catalogKeys.calendar(offeringId)}
             fetchDays={fetchDays}
+            daysAhead={service?.windowDays}
             selectedDate={selectedDate}
             onSelect={setSelectedDate}
           />
@@ -99,13 +103,16 @@ export function NewBookingPage() {
           <DayBooking
             offeringId={offeringId}
             date={selectedDate}
+            seatsPerBooking={service?.maxSeats}
             bookedBy="CUSTOMER"
             createBooking={createDoorToDoorBooking}
             onBooked={(created, codeSentBy) =>
               navigate(BOOKING_CONFIRMED_PATH, {
                 state: confirmationState(
                   created,
-                  'Te guardamos el lugar. Pagá para confirmar la reserva.',
+                  isPaidDirectly(created.paymentOptions)
+                    ? 'Te guardamos el lugar mientras le pagás a la empresa.'
+                    : 'Te guardamos el lugar. Pagá para confirmar la reserva.',
                   codeSentBy,
                 ),
               })

@@ -9,6 +9,8 @@ import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from '../../parcels'
 import { isQuotable, parcelWaitingFor } from '../parcelSteps'
 import { PARCEL_STATUS_LABELS } from '../statusLabels'
 import type { AdminParcel } from '../types'
+import { AccessCodeButton } from './AccessCodeButton'
+import { ParcelReceiptButton } from './AdminReceiptButtons'
 import { BookingCode } from './BookingCode'
 import { CancelParcelButton } from './CancelParcelButton'
 import { ContactLinks } from './ContactLinks'
@@ -112,7 +114,13 @@ export function ParcelTableRow({ item }: { readonly item: AdminParcel }) {
                 )}
                 <ParcelPhotos parcelId={parcel.id} photoIds={parcel.photoIds} />
               </div>
-              <div className="flex justify-end empty:hidden">
+              <div className="flex flex-wrap items-start justify-end gap-2">
+                <ParcelReceiptButton item={item} />
+                <AccessCodeButton
+                  bookingId={parcel.bookingId}
+                  bookingCode={parcel.bookingCode}
+                  customerName={customer.name}
+                />
                 <CancelParcelButton parcel={parcel} />
               </div>
               {canQuote && (

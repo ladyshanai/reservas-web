@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { RequestIdentity } from '../../../shared/booking/useBookingRequest'
 import { useSingleMutation } from '../../../shared/hooks/useSingleMutation'
 import { useCallback } from 'react'
 import { useToast, type ToastOptions } from '../../../shared/ui'
@@ -9,6 +10,7 @@ import {
   changeParcelStatus,
   closeParcelIntake,
   createManualBooking,
+  issueAccessCode,
   getAdminExclusiveTrips,
   getAgenda,
   getDoorToDoorBookings,
@@ -29,6 +31,7 @@ import type {
 
 export const adminKeys = {
   all: ['admin'] as const,
+  offerings: ['admin', 'offerings'] as const,
   agenda: (date: string) => ['admin', 'agenda', date] as const,
   doorToDoor: (date: string) => ['admin', 'door-to-door', date] as const,
   departureDays: (offeringId: number, from: string, to: string) =>
@@ -92,8 +95,8 @@ function useAdminMutation<TVariables, TResult>(
 export function useCreateManualBooking() {
   const queryClient = useQueryClient()
   return useCallback(
-    (booking: NewDoorToDoorBooking, idempotencyKey?: string) =>
-      createManualBooking(booking, idempotencyKey).finally(() => {
+    (booking: NewDoorToDoorBooking, identity?: RequestIdentity) =>
+      createManualBooking(booking, identity).finally(() => {
         void queryClient.invalidateQueries({ queryKey: adminKeys.all })
       }),
     [queryClient],
@@ -119,6 +122,14 @@ export function useRefundPayment(bookingId: number) {
             description: 'Mercado Pago la está procesando. Cuando termine, lo vas a ver acá.',
           },
   )
+}
+
+/** Changes nothing the panel shows. The code is only in this result: it is gone when its dialog closes. */
+export function useIssueAccessCode(bookingId: number) {
+  return useSingleMutation({
+    mutationFn: (revokePrevious: boolean) => issueAccessCode(bookingId, revokePrevious),
+    gcTime: 0,
+  })
 }
 
 /** Which tab has it now. */

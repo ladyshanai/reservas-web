@@ -5,6 +5,7 @@ import type { BookingStatus } from '../../../shared/booking/bookingStatus'
 import { formatWeekdayDate } from '../../../shared/format/dates'
 import { useToday } from '../../../shared/hooks/useToday'
 import { Alert, Button, Card, EmptyState, PageHeader, Spinner } from '../../../shared/ui'
+import { OFFERING_CODES } from '../../catalog'
 import { DayDeparturesDialog } from '../components/DayDeparturesDialog'
 import { DaySummary } from '../components/DaySummary'
 import { DepartureGroup } from '../components/DepartureGroup'
@@ -12,8 +13,9 @@ import { DoorToDoorCalendar } from '../components/DoorToDoorCalendar'
 import { NewBookingDialog } from '../components/NewBookingDialog'
 import { StatusTabs } from '../components/StatusTabs'
 import { countStatuses } from '../bookingResults'
-import { groupByDeparture } from '../departures'
+import { departuresOf, groupByDeparture } from '../departures'
 import { useAgenda, useDoorToDoorBookings } from '../hooks/useAdmin'
+import { useBookableOfferings } from '../hooks/useAdminOfferings'
 import { DATE_PARAM } from '../links'
 import { BOOKING_TAB_LABELS } from '../statusLabels'
 import { parseStatusParam, STATUS_PARAM, toStatusParam } from '../statusParam'
@@ -44,10 +46,12 @@ export function DoorToDoorPage() {
   const bookings = useDoorToDoorBookings(date)
   // Only adds occupancy and departures without bookings: if it fails, the bookings still show.
   const agenda = useAgenda(date)
+  const slots = agenda.data && departuresOf(agenda.data.slots, OFFERING_CODES.DOOR_TO_DOOR)
+  const canBook = useBookableOfferings(OFFERING_CODES.DOOR_TO_DOOR).data?.length !== 0
   const shownBookings = (bookings.data ?? []).filter(
     (booking) => status === null || booking.status === status,
   )
-  const departures = groupByDeparture(shownBookings, agenda.data?.slots ?? [])
+  const departures = groupByDeparture(shownBookings, slots ?? [])
   const isLoading = bookings.isPending || (agenda.isPending && departures.length === 0)
 
   // A link may point to one departure of the day; it only exists once everything arrived.
@@ -66,9 +70,11 @@ export function DoorToDoorPage() {
         title="Puerta a puerta"
         description="Elegí un día para ver quién viaja y dónde buscarlo."
         actions={
-          <Button icon={CalendarPlus} onClick={() => setNewBookingOpen(true)}>
-            Nueva reserva
-          </Button>
+          canBook && (
+            <Button icon={CalendarPlus} onClick={() => setNewBookingOpen(true)}>
+              Nueva reserva
+            </Button>
+          )
         }
       />
 
@@ -101,7 +107,7 @@ export function DoorToDoorPage() {
             </Button>
           </div>
 
-          {agenda.data && agenda.data.slots.length > 0 && <DaySummary slots={agenda.data.slots} />}
+          {slots && slots.length > 0 && <DaySummary slots={slots} />}
 
           <StatusTabs
             statuses={STATUSES}
@@ -148,6 +154,7 @@ export function DoorToDoorPage() {
       />
       <DayDeparturesDialog
         date={date}
+        offeringCode={OFFERING_CODES.DOOR_TO_DOOR}
         isOpen={isDeparturesOpen}
         onClose={() => setDeparturesOpen(false)}
       />

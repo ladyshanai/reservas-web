@@ -30,7 +30,10 @@ export function Modal({ isOpen, title, description, onClose, children }: ModalPr
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={(event) => {
+        // Not the one of a dialog opened from this one.
+        if (event.target === event.currentTarget) onClose()
+      }}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}

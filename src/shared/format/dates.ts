@@ -58,6 +58,29 @@ export function formatClockTime(isoInstant: string): string {
   return CLOCK.format(new Date(isoInstant))
 }
 
+/** Moment some hours before a plain date and time, with no time zone: "2026-12-13T03:00". */
+export function hoursBefore(isoDate: string, isoTime: string, hours: number): string {
+  const moment = parseIsoDate(isoDate)
+  const [hour, minute] = isoTime.split(':').map(Number)
+  moment.setHours(hour - hours, minute)
+  const time = [moment.getHours(), moment.getMinutes()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join(':')
+  return `${toIsoDate(moment)}T${time}`
+}
+
+/** True once a plain date and time is over, on the clock of this device. */
+export function isPastMoment(isoMoment: string): boolean {
+  const [date, time] = isoMoment.split('T')
+  return new Date() >= new Date(`${date}T${formatTime(time)}:00`)
+}
+
+/** Plain date and time: "las 03:00 del domingo 13/12/2026". */
+export function formatMoment(isoMoment: string): string {
+  const [date, time] = isoMoment.split('T')
+  return `las ${formatTime(time)} del ${formatWeekdayDate(date)}`
+}
+
 /** End of a time to pay: "12:30" if it is today, "12:30 del 15/12/2026" if it is another day. */
 export function formatDeadline(isoInstant: string, today: string): string {
   const day = toIsoDate(new Date(isoInstant))

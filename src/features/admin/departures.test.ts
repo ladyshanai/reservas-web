@@ -19,6 +19,7 @@ function agendaSlot(
       status: 'ACTIVE',
       ...slot,
     },
+    offeringCode: 'DOOR_TO_DOOR',
     offeringName: 'Puerta a puerta',
     passengers,
     parcelsClosed: false,
@@ -32,6 +33,7 @@ function booking(bookingId: number, departureTime: string, route: string): DoorT
     status: 'CONFIRMED',
     seats: 1,
     customer: { name: 'Ana Pérez', phone: '2474 111222', email: null },
+    date: '2026-12-14',
     departureTime,
     route,
     offeringName: 'Puerta a puerta',
@@ -40,6 +42,7 @@ function booking(bookingId: number, departureTime: string, route: string): DoorT
     flightCode: null,
     appliedPrice: 15000,
     paymentDueAt: null,
+    paymentMethod: null,
     payment: null,
   }
 }

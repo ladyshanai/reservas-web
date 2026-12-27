@@ -1,18 +1,17 @@
 import { ImagePlus } from 'lucide-react'
 import { useId, useState, type ChangeEvent } from 'react'
-import type { BookingAccess } from '../../../shared/booking/types'
 import { Alert, buttonClasses } from '../../../shared/ui'
 import { MAX_PHOTOS_PER_PARCEL, photoError } from '../../parcels'
 import { useUploadParcelPhotos } from '../hooks/useMyBooking'
 
 export interface PhotoUploaderProps {
-  readonly access: BookingAccess
+  readonly code: string
   readonly currentCount: number
 }
 
-export function PhotoUploader({ access, currentCount }: PhotoUploaderProps) {
+export function PhotoUploader({ code, currentCount }: PhotoUploaderProps) {
   const inputId = useId()
-  const upload = useUploadParcelPhotos(access)
+  const upload = useUploadParcelPhotos(code)
   const [validationError, setValidationError] = useState<string | null>(null)
   const remaining = MAX_PHOTOS_PER_PARCEL - currentCount
 

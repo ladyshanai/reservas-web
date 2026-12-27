@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useFocusOnNavigation } from '../../../../shared/hooks/useFocusOnNavigation'
 import { classNames } from '../../../../shared/ui/classNames'
 import { SkipLink } from '../../../../shared/ui/SkipLink'
 import { AdminSidebar } from './AdminSidebar'
@@ -22,6 +23,7 @@ export function AdminShell() {
   const sidebarRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const wasOpen = useRef(false)
+  const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (isOpen) {
@@ -37,6 +39,9 @@ export function AdminShell() {
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [isOpen])
+
+  // After the effect above: choosing a section in the drawer closes it and goes to the content.
+  useFocusOnNavigation(mainRef)
 
   return (
     <div className="min-h-dvh">
@@ -70,6 +75,7 @@ export function AdminShell() {
           menuButtonRef={menuButtonRef}
         />
         <main
+          ref={mainRef}
           id={MAIN_ID}
           tabIndex={-1}
           className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col gap-5 px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6"

@@ -2,9 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect, vi } from 'vitest'
 import type { CalendarDay } from '../shared/booking/calendar'
+import type { PaymentOptions } from '../shared/booking/paymentMethods'
 import type { BookingKind, BookingSummary, CreatedBooking } from '../shared/booking/types'
-import type { ExclusiveTrip } from '../features/exclusiveTrips'
-import type { Parcel } from '../features/parcels'
+import type { CustomerExclusiveTrip, ExclusiveTrip } from '../features/exclusiveTrips'
+import type { CustomerParcel, Parcel } from '../features/parcels'
 import { API } from './handlers'
 
 /** Public API of the test company (VITE_COMPANY_SLUG=test-company in the test config). */
@@ -16,7 +17,6 @@ export const PHONE = '2474551234'
 
 export function bookingSummary(overrides: Partial<BookingSummary> = {}): BookingSummary {
   return {
-    id: 100,
     code: CODE,
     offeringName: 'Puerta a puerta',
     date: '2026-12-14',
@@ -37,11 +37,19 @@ export const PENDING_PAYMENT: Partial<BookingSummary> = {
   paymentDueAt: '2026-12-12T23:30:00Z',
 }
 
+/** What the backend adds to a booking of a company that only collects online. */
+export const ONLINE_ONLY: PaymentOptions = { online: true, transfer: null, cash: null }
+
+export function optionsOf({ status }: BookingSummary): PaymentOptions | null {
+  return status === 'PENDING_PAYMENT' ? ONLINE_ONLY : null
+}
+
 export function created(
   kind: BookingKind,
   overrides: Partial<BookingSummary> = {},
 ): CreatedBooking {
-  return { kind, booking: bookingSummary(overrides) }
+  const booking = bookingSummary(overrides)
+  return { kind, booking, paymentOptions: optionsOf(booking) }
 }
 
 /** Fills "Tus datos" the way a customer would type it. */
@@ -53,8 +61,8 @@ export async function fillCustomer(user: UserEvent, email = '') {
   }
 }
 
-/** What the forms send as "customer" after fillCustomer (the code goes by WhatsApp unless changed). */
-export const SENT_CUSTOMER = { name: 'Ana Pérez', phone: '2474 55-1234', notifyBy: 'WHATSAPP' }
+/** What the forms send as "customer" after fillCustomer: no channel, as the test company sends no messages. */
+export const SENT_CUSTOMER = { name: 'Ana Pérez', phone: '2474 55-1234' }
 
 export function parcelFixture(overrides: Partial<Parcel> = {}): Parcel {
   return {
@@ -65,6 +73,7 @@ export function parcelFixture(overrides: Partial<Parcel> = {}): Parcel {
     type: 'SHIPMENT',
     date: '2026-12-14',
     departureTime: '03:00:00',
+    routeId: 1,
     route: 'Rojas a Capital',
     originAddress: 'San Martín 123',
     destinationAddress: 'Corrientes 456',
@@ -82,6 +91,25 @@ export function parcelFixture(overrides: Partial<Parcel> = {}): Parcel {
   }
 }
 
+/** The same parcel as its customer gets it. */
+export function customerParcel(overrides: Partial<CustomerParcel> = {}): CustomerParcel {
+  const {
+    id: _id,
+    bookingId: _bookingId,
+    bookingCode: _code,
+    photoIds,
+    ...parcel
+  } = parcelFixture()
+  return { ...parcel, photoCount: photoIds.length, ...overrides }
+}
+
+export function customerTrip(
+  overrides: Partial<CustomerExclusiveTrip> = {},
+): CustomerExclusiveTrip {
+  const { id: _id, bookingId: _bookingId, bookingCode: _code, ...trip } = tripFixture()
+  return { ...trip, ...overrides }
+}
+
 export function tripFixture(overrides: Partial<ExclusiveTrip> = {}): ExclusiveTrip {
   return {
     id: 5,
@@ -91,7 +119,7 @@ export function tripFixture(overrides: Partial<ExclusiveTrip> = {}): ExclusiveTr
     date: '2026-12-15',
     requestedTime: '08:30:00',
     agreedTime: null,
-    direction: 'OUTBOUND',
+    route: 'Ida a Capital',
     originAddress: 'San Martín 123',
     destinationAddress: 'Ezeiza',
     passengers: 2,

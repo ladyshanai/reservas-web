@@ -14,7 +14,6 @@ import {
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 
-const doorToDoor = { id: 1, code: 'DOOR_TO_DOOR', name: 'Puerta a puerta', pricingMode: 'FIXED' }
 const slot = {
   id: 10,
   date: '2026-12-14',
@@ -22,13 +21,18 @@ const slot = {
   route: 'Rojas a Capital',
   freeSeats: 4,
 }
-const rate = { variant: 'STANDARD', amount: 15000, currency: 'ARS', validFrom: '2026-12-01' }
+const rate = {
+  variant: 'STANDARD',
+  routeId: null,
+  amount: 15000,
+  currency: 'ARS',
+  validFrom: '2026-12-01',
+}
 const BOOKINGS = `${API}/admin/door-to-door-bookings`
 
 /** Put the overrides of a test before these: the first match wins. */
 function panel(rates: unknown[] = [rate]) {
   return [
-    http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor])),
     http.get(`${PUBLIC}/offerings/1/calendar`, () =>
       HttpResponse.json(calendarDays(['2026-12-14'], ['2026-12-16'])),
     ),
@@ -64,13 +68,22 @@ describe('new booking from the panel', () => {
       http.post(BOOKINGS, async ({ request }) => {
         sentBody = await request.json()
         return HttpResponse.json(
-          created('DOOR_TO_DOOR', {
-            status: 'PENDING_PAYMENT',
-            paymentDueAt: new Date(2026, 11, 11, 12).toISOString(),
-          }),
+          {
+            bookingId: 100,
+            ...created('DOOR_TO_DOOR', {
+              status: 'PENDING_PAYMENT',
+              paymentDueAt: new Date(2026, 11, 11, 12).toISOString(),
+            }),
+          },
           { status: 201 },
         )
       }),
+      http.post(`${API}/admin/bookings/100/access-codes`, () =>
+        HttpResponse.json(
+          { accessCode: 'K7MQ3XPA', expiresAt: new Date(2026, 11, 10, 12, 30).toISOString() },
+          { status: 201 },
+        ),
+      ),
       ...panel(),
     )
     const { user, router, dialog } = await openDialog('2026-12-14')
@@ -99,6 +112,13 @@ describe('new booking from the panel', () => {
       destinationAddress: 'Aeroparque',
       customer: SENT_CUSTOMER,
     })
+
+    // The customer pays on the web: they get in with a code, without leaving the new booking.
+    await user.click(within(dialog).getByRole('button', { name: 'Dar acceso' }))
+    const access = await screen.findByRole('dialog', { name: 'Dar acceso a la reserva' })
+    await user.click(within(access).getByRole('button', { name: 'Generar código de acceso' }))
+    expect(await within(access).findByLabelText('Código de acceso')).toHaveTextContent('K7MQ 3XPA')
+    await user.click(within(access).getByRole('button', { name: 'Cerrar' }))
 
     await user.click(within(dialog).getByRole('button', { name: 'Ver en la lista' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

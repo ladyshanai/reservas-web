@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { csrfHandler, problem } from '../../test/handlers'
+import { company, csrfHandler, problem, companyThatSendsBy } from '../../test/handlers'
 import {
   calendarDays,
   created,
@@ -35,6 +35,7 @@ const mondaySlot: Slot = {
   id: 10,
   date: '2026-12-14',
   departureTime: '03:00:00',
+  routeId: 1,
   route: 'Rojas a Capital',
   freeSeats: 4,
 }
@@ -42,13 +43,14 @@ const fridaySlot: Slot = {
   id: 11,
   date: '2026-12-18',
   departureTime: '16:00:00',
+  routeId: 1,
   route: 'Capital a Rojas',
   freeSeats: 2,
 }
 const fridayEvening: Slot = { ...fridaySlot, id: 12, departureTime: '20:00:00', freeSeats: 3 }
 const rates: OfferingRate[] = [
-  { variant: 'STANDARD', amount: 15000, currency: 'ARS', validFrom: '2026-12-01' },
-  { variant: 'STANDARD', amount: 18000, currency: 'ARS', validFrom: '2026-12-16' },
+  { variant: 'STANDARD', routeId: null, amount: 15000, currency: 'ARS', validFrom: '2026-12-01' },
+  { variant: 'STANDARD', routeId: null, amount: 18000, currency: 'ARS', validFrom: '2026-12-16' },
 ]
 
 /** Answers the slots of the asked day only, as the backend does with from=to=day. */
@@ -174,7 +176,9 @@ describe('door-to-door booking', () => {
     expect(screen.getByText(/Falta pagar \$\s?30\.000/)).toBeInTheDocument()
     expect(screen.getByText(/Te guardamos el lugar hasta las \d\d:\d\d/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pagar con Mercado Pago' })).toBeInTheDocument()
-    expect(screen.getByText(/Te lo mandamos por WhatsApp al ••••\d{4}\./)).toBeInTheDocument()
+    // Nothing is sent, so nothing is promised.
+    expect(screen.getByText(/no enviamos mensajes automáticos/)).toBeInTheDocument()
+    expect(screen.queryByText(/mandamos por/)).not.toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/reserva-confirmada')
     expect(sentBody).toEqual({
       slotId: 10,
@@ -182,8 +186,76 @@ describe('door-to-door booking', () => {
       originAddress: 'San Martín 123, Rojas',
       destinationAddress: 'Aeroparque',
       flightCode: 'AR1234',
+      paymentMethod: 'ONLINE',
       customer: { ...SENT_CUSTOMER, email: 'ana@example.com' },
     })
+  })
+
+  it('lets the customer choose how to pay when there are several ways', async () => {
+    let sentBody: Record<string, unknown> | undefined
+    const cash = { instructions: 'En la oficina', holder: null, alias: null, account: null }
+    server.use(
+      http.get(PUBLIC, () =>
+        HttpResponse.json({ ...company, paymentMethods: ['ONLINE', 'TRANSFER', 'CASH'] }),
+      ),
+      ...bookingFlowHandlers(),
+      http.post(`${PUBLIC}/bookings`, async ({ request }) => {
+        sentBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(
+          {
+            ...created('DOOR_TO_DOOR', PENDING_PAYMENT),
+            paymentOptions: { online: true, transfer: null, cash },
+          },
+          { status: 201 },
+        )
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    await openDay(user, 'lunes 14 de diciembre')
+    await user.type(await screen.findByLabelText('Dirección de origen'), 'San Martín 123')
+    await user.type(screen.getByLabelText('Dirección de destino'), 'Aeroparque')
+    await fillCustomer(user)
+    await user.click(screen.getByRole('button', { name: 'Reservar' }))
+    expect(await screen.findByText('Elegí cómo vas a pagar')).toBeInTheDocument()
+    expect(sentBody).toBeUndefined()
+
+    await user.click(screen.getByRole('radio', { name: 'Mercado Pago' }))
+    expect(screen.getByRole('button', { name: 'Reservar y pagar' })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar' }))
+
+    expect(
+      await screen.findByText('Te guardamos el lugar mientras le pagás a la empresa.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('En la oficina')).toBeInTheDocument()
+    expect(sentBody?.paymentMethod).toBe('CASH')
+  })
+
+  it('shows the methods again when the company changed them meanwhile', async () => {
+    let paymentMethods = ['ONLINE', 'CASH']
+    server.use(
+      http.get(PUBLIC, () => HttpResponse.json({ ...company, paymentMethods })),
+      ...bookingFlowHandlers(),
+      http.post(`${PUBLIC}/bookings`, () => {
+        paymentMethods = ['ONLINE', 'TRANSFER']
+        const message = 'Ese medio de pago ya no está disponible. Elegí otro.'
+        return problem(422, message, { errors: { paymentMethod: message } })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    await openDay(user, 'lunes 14 de diciembre')
+    await user.type(await screen.findByLabelText('Dirección de origen'), 'San Martín 123')
+    await user.type(screen.getByLabelText('Dirección de destino'), 'Aeroparque')
+    await fillCustomer(user)
+    await user.click(screen.getByRole('radio', { name: 'Efectivo' }))
+    await user.click(screen.getByRole('button', { name: 'Reservar' }))
+
+    expect(await screen.findByRole('radio', { name: 'Transferencia' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Efectivo' })).not.toBeInTheDocument()
   })
 
   it('does not send an empty flight code or email', async () => {
@@ -212,6 +284,7 @@ describe('door-to-door booking', () => {
   it('sends the booking code by SMS when the customer chooses it', async () => {
     let sentBody: Record<string, unknown> = {}
     server.use(
+      companyThatSendsBy('WHATSAPP', 'SMS'),
       ...bookingFlowHandlers(),
       http.post(`${PUBLIC}/bookings`, async ({ request }) => {
         sentBody = (await request.json()) as Record<string, unknown>
@@ -233,6 +306,30 @@ describe('door-to-door booking', () => {
     expect(sentBody.customer).toEqual({ ...SENT_CUSTOMER, notifyBy: 'SMS' })
   })
 
+  it('uses the only channel of the company without asking', async () => {
+    let sentBody: Record<string, unknown> = {}
+    server.use(
+      companyThatSendsBy('SMS'),
+      ...bookingFlowHandlers(),
+      http.post(`${PUBLIC}/bookings`, async ({ request }) => {
+        sentBody = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(created('DOOR_TO_DOOR', PENDING_PAYMENT), { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    await openDay(user, 'lunes 14 de diciembre')
+    await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
+    await user.type(screen.getByLabelText('Dirección de destino'), 'Corrientes 456')
+    await fillCustomer(user)
+    expect(screen.queryByRole('radio', { name: 'SMS' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
+
+    expect(await screen.findByText(/Te lo mandamos por SMS al ••••\d{4}\./)).toBeInTheDocument()
+    expect(sentBody.customer).toEqual({ ...SENT_CUSTOMER, notifyBy: 'SMS' })
+  })
+
   it('does not allow more seats than the free ones', async () => {
     server.use(...bookingFlowHandlers())
     const user = userEvent.setup()
@@ -247,6 +344,51 @@ describe('door-to-door booking', () => {
     expect(await screen.findByLabelText('Lugares')).toHaveAccessibleDescription(
       /Podés reservar hasta 2 lugares/,
     )
+  })
+
+  it('follows the limits of the company and tells until when it can be cancelled', async () => {
+    const [parcel, regular, exclusiveTrip] = company.offerings
+    server.use(
+      http.get(PUBLIC, () =>
+        HttpResponse.json({
+          ...company,
+          cancellationNoticeHours: 24,
+          offerings: [parcel, { ...regular, maxSeats: 1, windowDays: 8 }, exclusiveTrip],
+        }),
+      ),
+      ...bookingFlowHandlers(),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    const monday = await openDay(user, 'lunes 14 de diciembre')
+    // Nothing to browse after the last day the company takes.
+    expect(screen.queryByRole('button', { name: 'Mes siguiente', hidden: true })).toBeDisabled()
+    expect(
+      within(monday).getByText(/podés cancelarla vos hasta las 03:00 del domingo 13\/12\/2026/),
+    ).toBeInTheDocument()
+
+    const seats = within(monday).getByLabelText('Lugares')
+    expect(seats).toHaveAccessibleDescription('Hasta 1.')
+    await user.clear(seats)
+    await user.type(seats, '2')
+    await user.click(within(monday).getByRole('button', { name: 'Reservar y pagar' }))
+    expect(seats).toHaveAccessibleDescription(/Podés reservar 1 lugar/)
+  })
+
+  it('warns when it is too late to cancel once confirmed', async () => {
+    server.use(
+      http.get(PUBLIC, () => HttpResponse.json({ ...company, cancellationNoticeHours: 72 })),
+      http.get(`${PUBLIC}/offerings/1/calendar`, () =>
+        HttpResponse.json(calendarDays(['2026-12-12'])),
+      ),
+      ...bookingFlowHandlers({ slots: [{ ...mondaySlot, date: '2026-12-12' }] }),
+    )
+    const user = userEvent.setup()
+    renderApp('/reservar')
+
+    const saturday = await openDay(user, 'sábado 12 de diciembre')
+    expect(within(saturday).getByText(/Falta menos de 72 horas para salir/)).toBeInTheDocument()
   })
 
   it('shows the backend error and reloads the departures when the booking fails', async () => {

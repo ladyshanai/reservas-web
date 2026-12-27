@@ -1,8 +1,10 @@
 import { apiRequest } from '../../../shared/api'
 import type { DateRange } from '../../../shared/booking/calendar'
-import type { CreatedBooking } from '../../../shared/booking/types'
+import type { AccessCode, PaymentStatus } from '../../../shared/booking/types'
+import type { RequestIdentity } from '../../../shared/booking/useBookingRequest'
 import type { NewDoorToDoorBooking } from '../../bookings'
 import type {
+  AdminOffering,
   AdminExclusiveTrip,
   AdminParcel,
   AdminParcelStatus,
@@ -10,10 +12,10 @@ import type {
   Agenda,
   BookedDay,
   DoorToDoorBooking,
+  ManualBooking,
   ManualPaymentMethod,
   ParcelPage,
   ParcelSearch,
-  PaymentStatus,
   SlotCancellation,
 } from '../types'
 
@@ -33,12 +35,13 @@ export function getDoorToDoorBookings(
 /** The company books for a customer: same rules as the web, more time to pay. */
 export function createManualBooking(
   booking: NewDoorToDoorBooking,
-  idempotencyKey?: string,
-): Promise<CreatedBooking> {
-  return apiRequest<CreatedBooking>(`${BASE}/door-to-door-bookings`, {
+  identity?: RequestIdentity,
+): Promise<ManualBooking> {
+  return apiRequest<ManualBooking>(`${BASE}/door-to-door-bookings`, {
     method: 'POST',
     body: booking,
-    idempotencyKey,
+    // The session of the admin is proof enough: the retry secret is only for customers.
+    idempotencyKey: identity?.idempotencyKey,
   })
 }
 
@@ -63,6 +66,14 @@ export function refundPayment(
   bookingId: number,
 ): Promise<{ readonly paymentStatus: PaymentStatus }> {
   return apiRequest(`${BASE}/bookings/${bookingId}/refunds`, { method: 'POST' })
+}
+
+/** A code to dictate to the customer; revokePrevious ends every access given until now. */
+export function issueAccessCode(bookingId: number, revokePrevious: boolean): Promise<AccessCode> {
+  return apiRequest<AccessCode>(`${BASE}/bookings/${bookingId}/access-codes`, {
+    method: 'POST',
+    body: { revokePrevious },
+  })
 }
 
 /** Days with bookings between two dates, both included; past days too. */
@@ -102,6 +113,10 @@ export function searchParcels(search: ParcelSearch, signal?: AbortSignal): Promi
   })
 }
 
+export function getAdminParcel(parcelId: number): Promise<AdminParcel> {
+  return apiRequest<AdminParcel>(`${BASE}/parcels/${parcelId}`)
+}
+
 export function quoteParcel(parcelId: number, price: number): Promise<AdminParcel> {
   return apiRequest<AdminParcel>(`${BASE}/parcels/${parcelId}/quote`, {
     method: 'PUT',
@@ -126,6 +141,10 @@ export function getAdminExclusiveTrips(signal?: AbortSignal): Promise<AdminExclu
   return apiRequest<AdminExclusiveTrip[]>(`${BASE}/exclusive-trips`, { signal })
 }
 
+export function getAdminExclusiveTrip(tripId: number): Promise<AdminExclusiveTrip> {
+  return apiRequest<AdminExclusiveTrip>(`${BASE}/exclusive-trips/${tripId}`)
+}
+
 export function changeExclusiveTripStatus(
   tripId: number,
   status: AdminTripStatus,
@@ -134,4 +153,9 @@ export function changeExclusiveTripStatus(
     method: 'PATCH',
     body: { status },
   })
+}
+
+/** Every service of the company, with its state and what it has to finish. */
+export function getAdminOfferings(signal?: AbortSignal): Promise<AdminOffering[]> {
+  return apiRequest<AdminOffering[]>('/admin/offerings', { signal })
 }

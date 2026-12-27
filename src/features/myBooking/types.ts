@@ -1,6 +1,12 @@
-import type { BookingKind, BookingSummary } from '../../shared/booking/types'
-import type { ExclusiveTrip } from '../exclusiveTrips'
-import type { Parcel } from '../parcels'
+import type { PaymentOptions } from '../../shared/booking/paymentMethods'
+import type {
+  BookingKind,
+  BookingSummary,
+  PaymentStatus,
+  PublicBooking,
+} from '../../shared/booking/types'
+import type { CustomerExclusiveTrip } from '../exclusiveTrips'
+import type { CustomerParcel } from '../parcels'
 
 /** Pick-up and drop-off of a door-to-door trip. */
 export interface PassengerTransfer {
@@ -14,6 +20,25 @@ export interface CustomerBooking {
   readonly kind: BookingKind
   readonly booking: BookingSummary
   readonly transfer: PassengerTransfer | null
-  readonly parcel: Parcel | null
-  readonly exclusiveTrip: ExclusiveTrip | null
+  readonly parcel: CustomerParcel | null
+  readonly exclusiveTrip: CustomerExclusiveTrip | null
+  /** Null: no payment was recorded. */
+  readonly paymentStatus: PaymentStatus | null
+  /** How it can still be paid. Null: it does not wait for its payment. */
+  readonly paymentOptions: PaymentOptions | null
+  /** Null: it can be cancelled until the departure. */
+  readonly cancellation: CancellationNotice | null
 }
+
+/** Until when a customer can cancel a booking once it is confirmed. */
+export interface CancellationNotice {
+  /** Plain date and time of the company, with no time zone: "2026-12-13T03:00:00". */
+  readonly until: string
+  /** Only the company can cancel it now. */
+  readonly isOver: boolean
+}
+
+/** What this browser may see of a booking: all of it, or only what its code shows to anyone. */
+export type FoundBooking =
+  | { readonly access: 'FULL'; readonly booking: CustomerBooking }
+  | { readonly access: 'PUBLIC'; readonly booking: PublicBooking }

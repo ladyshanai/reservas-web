@@ -1,17 +1,17 @@
 import { ArrowRight, CalendarDays, Info } from 'lucide-react'
 import { priceUnit } from '../../catalog'
 import type { PublicOffering } from '../../company'
+import { serviceOf } from '../../services'
 import { formatMoney } from '../../../shared/format/money'
 import { ButtonLink, Card } from '../../../shared/ui'
 import { summarizeSchedules } from '../scheduleSummary'
-import { serviceActionFor } from '../serviceActions'
 
 export interface OfferingCardProps {
   readonly offering: PublicOffering
 }
 
-/** Fixed price with its unit, or the "from" base price of a quoted service. */
-function priceText({ code, pricingMode, price }: PublicOffering): string {
+/** Fixed price with its unit ("from" the lowest if it depends on the route), or the base one of a quoted service. */
+function priceText({ code, pricingMode, price, priceVaries }: PublicOffering): string {
   if (pricingMode === 'QUOTED') {
     return price
       ? `Desde ${formatMoney(price.amount, price.currency)}, a cotizar según tu pedido`
@@ -19,15 +19,16 @@ function priceText({ code, pricingMode, price }: PublicOffering): string {
   }
   if (!price) return 'Consultá el precio'
   const unit = priceUnit(code)
-  return `${formatMoney(price.amount, price.currency)}${unit ? ` ${unit}` : ''}`
+  const amount = formatMoney(price.amount, price.currency)
+  return `${priceVaries ? 'Desde ' : ''}${amount}${unit ? ` ${unit}` : ''}`
 }
 
 /** A service as seen by a visitor, with the button that books it. */
 export function OfferingCard({ offering }: OfferingCardProps) {
-  const action = serviceActionFor(offering.code)
+  const service = serviceOf(offering.code)
   const lines = summarizeSchedules(offering.schedules)
   const titleId = `offering-${offering.code}`
-  const Icon = action?.icon
+  const Icon = service?.icon
   return (
     <Card
       aria-labelledby={titleId}
@@ -67,9 +68,14 @@ export function OfferingCard({ offering }: OfferingCardProps) {
           Viaja en las salidas de {offering.travelsWith}.
         </p>
       )}
-      {action && (
-        <ButtonLink to={action.path} fullWidth trailingIcon={ArrowRight} className="mt-auto">
-          {action.label}
+      {service && (
+        <ButtonLink
+          to={service.bookingPath}
+          fullWidth
+          trailingIcon={ArrowRight}
+          className="mt-auto"
+        >
+          {service.bookingLabel}
         </ButtonLink>
       )}
     </Card>

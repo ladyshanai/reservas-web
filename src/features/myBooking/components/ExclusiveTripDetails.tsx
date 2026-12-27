@@ -1,24 +1,24 @@
 import { CalendarDays, MapPin, Users, Wallet } from 'lucide-react'
-import { isCancellable } from '../../../shared/booking/bookingStatus'
-import type { BookingAccess, BookingSummary } from '../../../shared/booking/types'
 import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
-import { Alert, Card, ConfirmButton, DetailList } from '../../../shared/ui'
-import { TRIP_DIRECTION_LABELS, type ExclusiveTrip } from '../../exclusiveTrips'
+import { Card, DetailList } from '../../../shared/ui'
+import type { CustomerExclusiveTrip } from '../../exclusiveTrips'
 import { PaymentPrompt } from '../../payments'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
+import type { CustomerBooking } from '../types'
 import { BookingHeader } from './BookingHeader'
+import { CancelBooking } from './CancelBooking'
 
 export interface ExclusiveTripDetailsProps {
-  readonly booking: BookingSummary
-  readonly trip: ExclusiveTrip
-  readonly access: BookingAccess
+  readonly found: CustomerBooking
+  readonly trip: CustomerExclusiveTrip
 }
 
 /** An exclusive trip: fixed price per trip, the customer can only cancel it. */
-export function ExclusiveTripDetails({ booking, trip, access }: ExclusiveTripDetailsProps) {
-  const changeStatus = useChangeBookingStatus(access)
-  const title = `Viaje exclusivo: ${TRIP_DIRECTION_LABELS[trip.direction]}`
+export function ExclusiveTripDetails({ found, trip }: ExclusiveTripDetailsProps) {
+  const { booking } = found
+  const changeStatus = useChangeBookingStatus(booking.code)
+  const title = trip.route ? `Viaje exclusivo: ${trip.route}` : 'Viaje exclusivo'
 
   return (
     <Card padding="lg">
@@ -49,18 +49,13 @@ export function ExclusiveTripDetails({ booking, trip, access }: ExclusiveTripDet
           ]}
         />
 
-        <PaymentPrompt booking={booking} access={access} />
-        {changeStatus.isError && <Alert tone="error">{changeStatus.error.message}</Alert>}
-        {isCancellable(trip.status) && (
-          <ConfirmButton
-            label="Cancelar viaje"
-            question="¿Seguro que querés cancelar este viaje exclusivo?"
-            confirmLabel="Sí, cancelar"
-            isLoading={changeStatus.isPending}
-            variant="danger-ghost"
-            onConfirm={() => changeStatus.mutate('CANCELLED')}
-          />
-        )}
+        <PaymentPrompt booking={booking} options={found.paymentOptions} />
+        <CancelBooking
+          found={found}
+          label="Cancelar viaje"
+          question="¿Seguro que querés cancelar este viaje exclusivo?"
+          changeStatus={changeStatus}
+        />
       </article>
     </Card>
   )

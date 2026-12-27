@@ -1,34 +1,39 @@
 import { useState } from 'react'
+import type { CreatedBooking } from '../../../shared/booking/types'
 import { formatMoney } from '../../../shared/format/money'
 import { Alert, Spinner } from '../../../shared/ui'
 import {
   rateOn,
   SlotPicker,
+  SlotSummary,
   useOfferingRates,
   useSlots,
   type OfferingRate,
   type Slot,
 } from '../../catalog'
-import { SlotSummary } from '../../catalog/components/SlotSummary'
 import { DoorToDoorBookingForm, type DoorToDoorBookingFormProps } from './DoorToDoorBookingForm'
 
 function describeSlot(slot: Slot, rates: readonly OfferingRate[]): string {
   const seats = slot.freeSeats === 1 ? '1 lugar libre' : `${slot.freeSeats} lugares libres`
-  const rate = rateOn(rates, slot.date)
+  const rate = rateOn(rates, slot.date, slot)
   const price = rate ? `${formatMoney(rate.amount, rate.currency)} por lugar` : 'Sin precio cargado'
   return `${seats} · ${price}`
 }
 
-export interface DayBookingProps extends Pick<
-  DoorToDoorBookingFormProps,
-  'bookedBy' | 'createBooking' | 'onBooked'
+export interface DayBookingProps<T extends CreatedBooking> extends Pick<
+  DoorToDoorBookingFormProps<T>,
+  'seatsPerBooking' | 'bookedBy' | 'createBooking' | 'onBooked'
 > {
   readonly offeringId: number
   readonly date: string
 }
 
 /** Inside a modal: the departures of the chosen day and, once one is picked, the form. */
-export function DayBooking({ offeringId, date, ...form }: DayBookingProps) {
+export function DayBooking<T extends CreatedBooking>({
+  offeringId,
+  date,
+  ...form
+}: DayBookingProps<T>) {
   const slots = useSlots(offeringId, date, date)
   const rates = useOfferingRates(offeringId)
   const [chosenSlotId, setChosenSlotId] = useState<number | null>(null)
@@ -64,7 +69,7 @@ export function DayBooking({ offeringId, date, ...form }: DayBookingProps) {
         <DoorToDoorBookingForm
           key={currentSlot.id}
           slot={currentSlot}
-          rate={rateOn(rates.data, currentSlot.date)}
+          rate={rateOn(rates.data, currentSlot.date, currentSlot)}
           {...form}
         />
       )}

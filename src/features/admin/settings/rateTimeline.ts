@@ -9,17 +9,22 @@ export interface RateTimeline {
 
 export type RateState = 'upcoming' | 'current' | 'past'
 
-/** Prices of every variant, the newest first, with what each one is today. */
+/** Two prices with the same key replace one another; the others live together. */
+function keyOf({ variant, routeId }: Rate): string {
+  return `${variant}|${routeId ?? ''}`
+}
+
+/** Prices of every variant and route, the newest first, with what each one is today. */
 export function rateHistory(
   rates: readonly Rate[],
   today: string,
 ): { readonly rate: Rate; readonly state: RateState }[] {
-  const variants = [...new Set(rates.map(({ variant }) => variant))]
+  const keys = [...new Set(rates.map(keyOf))]
   const currentIds = new Set(
-    variants.map(
-      (variant) =>
+    keys.map(
+      (key) =>
         rateTimeline(
-          rates.filter((rate) => rate.variant === variant),
+          rates.filter((rate) => keyOf(rate) === key),
           today,
         ).current?.id,
     ),
@@ -33,7 +38,7 @@ export function rateHistory(
     .map((rate) => ({ rate, state: stateOf(rate) }))
 }
 
-/** Splits the prices of one variant (no two start on the same day) by what they are today. */
+/** Splits the prices of one variant and route (no two start on the same day) by what they are today. */
 export function rateTimeline(rates: readonly Rate[], today: string): RateTimeline {
   const newestFirst = [...rates].sort((a, b) => b.validFrom.localeCompare(a.validFrom))
   const [current = null] = newestFirst.filter((rate) => rate.validFrom <= today)

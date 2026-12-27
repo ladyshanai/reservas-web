@@ -14,10 +14,10 @@ const toFormValues = ({ whatsapp, email }: CompanyContact): ContactFormValues =>
 })
 
 /** WhatsApp and email customers see at the bottom of the website. */
-export function ContactTab() {
+export function ContactCard() {
   const contact = useCompanyContact()
   return (
-    <Card className="max-w-2xl">
+    <Card>
       <CardHeader
         title="Contacto para tus clientes"
         description="Se ve al pie de la web de reservas. Lo que dejes vacío no se muestra."

@@ -1,6 +1,8 @@
+import { useRef } from 'react'
 import { Ticket } from 'lucide-react'
 import { Link, Outlet } from 'react-router'
 import { CompanyBrand, CompanyContact, useCompany } from '../../features/company'
+import { useFocusOnNavigation } from '../../shared/hooks/useFocusOnNavigation'
 import { MY_BOOKING_PATH } from '../../shared/routing/paths'
 import { SkipLink } from '../../shared/ui/SkipLink'
 
@@ -9,6 +11,8 @@ const MAIN_ID = 'contenido'
 /** Customers' layout: light header with the company and "Mi reserva", centered content. */
 export function PublicLayout() {
   const { data: company } = useCompany()
+  const main = useRef<HTMLElement>(null)
+  useFocusOnNavigation(main)
   return (
     <div className="flex min-h-dvh flex-col">
       <SkipLink targetId={MAIN_ID} />
@@ -25,6 +29,7 @@ export function PublicLayout() {
         </div>
       </header>
       <main
+        ref={main}
         id={MAIN_ID}
         tabIndex={-1}
         className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 outline-none sm:px-6 sm:py-12"

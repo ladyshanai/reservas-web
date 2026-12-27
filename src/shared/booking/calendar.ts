@@ -1,8 +1,8 @@
 import { addDays, daysOfMonth, parseIsoDate, startOfMonth, toIsoDate } from '../format/dates'
 import type { DayStatus } from '../ui'
 
-/** How far ahead the booking calendars go (the backend caps a range at 90 days too). */
-export const BOOKING_DAYS_AHEAD = 90
+/** The furthest a company can take bookings: how far a calendar goes while its own limit is not known. */
+const MAX_DAYS_AHEAD = 90
 
 /** A day of a public booking calendar, as the backend sends it. Days without service are not sent. */
 export interface CalendarDay {
@@ -24,10 +24,13 @@ export function monthRange(monthStart: string): DateRange {
 }
 
 /** Months a customer can browse: from today's month to the month of the last bookable day. */
-export function bookingMonths(today: string): { readonly first: string; readonly last: string } {
+export function bookingMonths(
+  today: string,
+  daysAhead = MAX_DAYS_AHEAD,
+): { readonly first: string; readonly last: string } {
   return {
     first: startOfMonth(today),
-    last: startOfMonth(toIsoDate(addDays(parseIsoDate(today), BOOKING_DAYS_AHEAD))),
+    last: startOfMonth(toIsoDate(addDays(parseIsoDate(today), daysAhead))),
   }
 }
 

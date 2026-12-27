@@ -2,21 +2,28 @@ import { Clock, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { DAY_LABELS } from '../../../../shared/format/weekdays'
 import { Alert, Button, CardHeader, EmptyState, Spinner } from '../../../../shared/ui'
-import { OFFERING_CODES, useOfferings } from '../../../catalog'
+import { useAdminOfferings, useOperationalOfferings } from '../../hooks/useAdminOfferings'
+import { useRoutes } from '../hooks/useRoutes'
 import { useSchedules } from '../hooks/useSettings'
 import { groupByWeekday } from '../scheduleGroups'
+import { scheduleKindOf } from '../scheduleKind'
 import { NewScheduleForm } from './NewScheduleForm'
+import { NoServices } from './NoServices'
 import { OfferingSelect } from './OfferingSelect'
 import { ScheduleItem } from './ScheduleItem'
 import { SettingsColumns } from './SettingsColumns'
 
 export function SchedulesTab() {
-  const offerings = useOfferings()
+  const offerings = useOperationalOfferings()
   const [chosenId, setChosenId] = useState<number | null>(null)
   const offering = offerings.data?.find(({ id }) => id === chosenId) ?? offerings.data?.[0] ?? null
   const offeringId = offering?.id ?? null
-  const hasFixedTime = offering?.code !== OFFERING_CODES.EXCLUSIVE
-  const isParcel = offering?.code === OFFERING_CODES.PARCEL
+  /** The service whose departures it uses, if it has none of its own. */
+  const base = useAdminOfferings().data?.find(({ id }) => id === offering?.baseOfferingId)
+  const isShared = offering !== null && offering.baseOfferingId !== null
+  const kind = scheduleKindOf(offering ?? { code: '' })
+  const { hasFixedTime, hasSeats } = kind
+  const routes = useRoutes()
   const schedules = useSchedules(offeringId)
   const hasSchedules = schedules.data !== undefined && schedules.data.length > 0
   const newSchedule = useRef<HTMLDivElement>(null)
@@ -24,17 +31,19 @@ export function SchedulesTab() {
   return (
     <div className="flex flex-col gap-4">
       {offerings.isError && <Alert tone="error">{offerings.error.message}</Alert>}
+      {routes.isError && <Alert tone="error">{routes.error.message}</Alert>}
+      {offerings.data?.length === 0 && <NoServices />}
       {offerings.data && offerings.data.length > 1 && offeringId !== null && (
         <OfferingSelect offerings={offerings.data} value={offeringId} onChange={setChosenId} />
       )}
-      {isParcel && (
+      {isShared && (
         <Alert tone="info">
-          Los paquetes viajan en las salidas de Puerta a puerta. Para cambiar cuándo salen, editá
-          los horarios de ese servicio.
+          Los paquetes viajan en las salidas de {base?.name ?? 'otro servicio'}. Para cambiar cuándo
+          salen, editá los horarios de ese servicio.
         </Alert>
       )}
       {/* A parcel rule saved before this limit is still listed, so it can be deactivated. */}
-      {offeringId !== null && (!isParcel || hasSchedules) && (
+      {offeringId !== null && routes.data && (!isShared || hasSchedules) && (
         <SettingsColumns
           list={
             <>
@@ -42,12 +51,12 @@ export function SchedulesTab() {
                 title={hasFixedTime ? 'Horarios por día' : 'Días habilitados'}
                 description={
                   hasFixedTime
-                    ? 'Cada horario genera las salidas de ese día de la semana, con su cupo.'
+                    ? `Cada horario genera las salidas de ese día de la semana${hasSeats ? ', con su cupo' : ''}.`
                     : 'Qué días de la semana se puede reservar un viaje. La hora la elige el cliente.'
                 }
                 actions={
                   // Below lg the form is under the whole week: this goes straight to it.
-                  !isParcel && (
+                  !isShared && (
                     <Button
                       variant="secondary"
                       icon={Plus}
@@ -80,7 +89,12 @@ export function SchedulesTab() {
                     </h3>
                     <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
                       {daySchedules.map((schedule) => (
-                        <ScheduleItem key={schedule.id} schedule={schedule} />
+                        <ScheduleItem
+                          key={schedule.id}
+                          schedule={schedule}
+                          kind={kind}
+                          routes={routes.data}
+                        />
                       ))}
                     </ul>
                   </section>
@@ -89,12 +103,13 @@ export function SchedulesTab() {
             </>
           }
           form={
-            !isParcel && (
+            !isShared && (
               <div ref={newSchedule}>
                 <NewScheduleForm
                   key={offeringId}
                   offeringId={offeringId}
-                  hasFixedTime={hasFixedTime}
+                  kind={kind}
+                  routes={routes.data}
                 />
               </div>
             )

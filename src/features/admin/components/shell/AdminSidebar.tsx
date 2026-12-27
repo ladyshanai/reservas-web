@@ -1,9 +1,11 @@
 import { ExternalLink, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
 import type { Ref } from 'react'
 import { Link, NavLink } from 'react-router'
+import { useIsAdmin } from '../../../auth'
 import { CompanyBrand, useCompany } from '../../../company'
 import { classNames } from '../../../../shared/ui/classNames'
-import { ADMIN_NAVIGATION } from '../../navigation'
+import { useServiceVisibility } from '../../hooks/useAdminOfferings'
+import { navigationFor } from '../../navigation'
 import { ADMIN_PATH } from '../../paths'
 
 export interface AdminSidebarProps {
@@ -41,6 +43,8 @@ export function AdminSidebar({
   ref,
 }: AdminSidebarProps) {
   const { data: company } = useCompany()
+  // Until the services arrive only the sections every company has are there.
+  const navigation = navigationFor(useServiceVisibility() ?? (() => false), useIsAdmin())
   const ToggleIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose
   return (
     <aside
@@ -83,7 +87,7 @@ export function AdminSidebar({
           isCollapsed && 'lg:overflow-visible',
         )}
       >
-        {ADMIN_NAVIGATION.map((group) => (
+        {navigation.map((group) => (
           <div key={group.label} className="mb-5">
             <p
               id={`${id}-${group.label}`}

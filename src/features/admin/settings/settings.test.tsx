@@ -2,38 +2,48 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { API, admin, company, csrfHandler, loggedInAs, problem } from '../../../test/handlers'
+import {
+  API,
+  admin,
+  adminOfferings,
+  company,
+  csrfHandler,
+  loggedInAs,
+  problem,
+} from '../../../test/handlers'
 import { PUBLIC } from '../../../test/publicApi'
 import { renderApp } from '../../../test/renderApp'
 import { server } from '../../../test/server'
-import type { Offering } from '../../catalog'
-import type { BlockedPeriod, Rate, Schedule } from './types'
+import type { BlockedPeriod, Rate, Route, Schedule } from './types'
 
-const doorToDoor: Offering = {
+const [parcels, doorToDoor, exclusive] = adminOfferings()
+
+const profile = {
+  name: company.name,
+  primaryColor: company.primaryColor,
+  secondaryColor: company.secondaryColor,
+  logoUrl: null,
+}
+
+const toCapital: Route = {
   id: 1,
-  code: 'DOOR_TO_DOOR',
-  name: 'Puerta a puerta',
-  pricingMode: 'FIXED',
+  name: 'Rojas a Capital',
+  origin: 'Rojas',
+  destination: 'Capital',
+  onRequest: false,
+  active: true,
 }
-const exclusive: Offering = {
-  id: 3,
-  code: 'EXCLUSIVE',
-  name: 'Viaje exclusivo',
-  pricingMode: 'FIXED',
-}
-
-const parcels: Offering = {
-  id: 2,
-  code: 'PARCEL',
-  name: 'Paquetería',
-  pricingMode: 'QUOTED',
-}
+const onRequestRoute: Route = { ...toCapital, id: 2, name: 'Ida a Ezeiza', onRequest: true }
+const routes = [onRequestRoute, toCapital]
 
 const asAdmin = [
   loggedInAs(admin),
   csrfHandler,
-  http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor, exclusive])),
+  http.get(`${API}/admin/routes`, () => HttpResponse.json(routes)),
+  http.get(`${API}/admin/offerings`, () => HttpResponse.json([doorToDoor, exclusive])),
+  http.get(`${API}/admin/company/profile`, () => HttpResponse.json(profile)),
   http.get(`${API}/admin/blocked-periods/affected-bookings`, () => HttpResponse.json([])),
+  http.get(`${API}/admin/offerings/:id/schedules`, () => HttpResponse.json([])),
 ]
 
 const affectedAna = {
@@ -49,7 +59,7 @@ const affectedAna = {
 }
 
 describe('blocked days', () => {
-  it('opens on the blocked days tab and blocks one offering', async () => {
+  it('blocks one offering', async () => {
     let periods: BlockedPeriod[] = []
     let sentBody: unknown
     server.use(
@@ -71,10 +81,9 @@ describe('blocked days', () => {
       ...asAdmin,
     )
     const user = userEvent.setup()
-    const { router } = renderApp('/admin/configuracion')
+    renderApp('/admin/configuracion/bloqueos')
 
     expect(await screen.findByText('No hay días bloqueados')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/admin/configuracion/bloqueos')
 
     await user.type(screen.getByLabelText('Desde'), '05/01/2099')
     // One single day needs nothing else: the end follows the start.
@@ -220,8 +229,22 @@ describe('blocked days', () => {
 describe('rates', () => {
   it('marks the current and upcoming rates and adds a new one', async () => {
     let rates: Rate[] = [
-      { id: 2, variant: 'STANDARD', amount: 35000, currency: 'ARS', validFrom: '2099-03-01' },
-      { id: 1, variant: 'STANDARD', amount: 30000, currency: 'ARS', validFrom: '2020-01-01' },
+      {
+        id: 2,
+        variant: 'STANDARD',
+        routeId: null,
+        amount: 35000,
+        currency: 'ARS',
+        validFrom: '2099-03-01',
+      },
+      {
+        id: 1,
+        variant: 'STANDARD',
+        routeId: null,
+        amount: 30000,
+        currency: 'ARS',
+        validFrom: '2020-01-01',
+      },
     ]
     let sentBody: unknown
     server.use(
@@ -229,7 +252,14 @@ describe('rates', () => {
       http.post(`${API}/admin/offerings/1/rates`, async ({ request }) => {
         sentBody = await request.json()
         rates = [
-          { id: 3, variant: 'STANDARD', amount: 40000.5, currency: 'ARS', validFrom: '2099-06-01' },
+          {
+            id: 3,
+            variant: 'STANDARD',
+            routeId: null,
+            amount: 40000.5,
+            currency: 'ARS',
+            validFrom: '2099-06-01',
+          },
           ...rates,
         ]
         return HttpResponse.json(rates[0], { status: 201 })
@@ -262,8 +292,57 @@ describe('rates', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
 
     expect(await screen.findByText('Precio cargado')).toBeInTheDocument()
-    expect(sentBody).toEqual({ variant: 'STANDARD', amount: 40000.5, validFrom: '2099-06-01' })
+    expect(sentBody).toEqual({
+      variant: 'STANDARD',
+      amount: 40000.5,
+      validFrom: '2099-06-01',
+    })
     expect(await within(price).findByText(/40\.000,50/)).toBeInTheDocument()
+  })
+
+  it('gives a route its own price, and says it uses the one of every route until then', async () => {
+    let sentBody: unknown
+    server.use(
+      http.get(`${API}/admin/offerings/1/rates`, () =>
+        HttpResponse.json([
+          {
+            id: 1,
+            variant: 'STANDARD',
+            routeId: null,
+            amount: 30000,
+            currency: 'ARS',
+            validFrom: '2020-01-01',
+          },
+        ]),
+      ),
+      http.post(`${API}/admin/offerings/1/rates`, async ({ request }) => {
+        sentBody = await request.json()
+        return HttpResponse.json(
+          { id: 2, variant: 'STANDARD', routeId: 1, amount: 20000, currency: 'ARS' },
+          { status: 201 },
+        )
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/tarifas')
+
+    const route = await screen.findByLabelText('Recorrido')
+    // The route offered only on request belongs to the exclusive trips.
+    expect(
+      within(route)
+        .getAllByRole('option')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['Todos los recorridos', 'Rojas a Capital'])
+    await user.selectOptions(route, 'Rojas a Capital')
+
+    const price = screen.getByRole('region', { name: 'Precio' })
+    expect(within(price).getByText(/30\.000/)).toBeInTheDocument()
+    expect(within(price).getByText('Usa el precio de todos los recorridos')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Precio por lugar'), '20000')
+    await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
+    await waitFor(() => expect(sentBody).toMatchObject({ routeId: 1, amount: 20000 }))
   })
 
   it('switches between services: price per trip for the exclusive one', async () => {
@@ -271,7 +350,14 @@ describe('rates', () => {
       http.get(`${API}/admin/offerings/1/rates`, () => HttpResponse.json([])),
       http.get(`${API}/admin/offerings/3/rates`, () =>
         HttpResponse.json([
-          { id: 7, variant: 'STANDARD', amount: 90000, currency: 'ARS', validFrom: '2020-01-01' },
+          {
+            id: 7,
+            variant: 'STANDARD',
+            routeId: null,
+            amount: 90000,
+            currency: 'ARS',
+            validFrom: '2020-01-01',
+          },
         ]),
       ),
       ...asAdmin,
@@ -293,16 +379,30 @@ describe('rates', () => {
   it('loads the base price of a parcel size', async () => {
     let sentBody: unknown
     server.use(
-      http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([parcels])),
+      http.get(`${API}/admin/offerings`, () => HttpResponse.json([parcels])),
       http.get(`${API}/admin/offerings/2/rates`, () =>
         HttpResponse.json([
-          { id: 8, variant: 'SMALL', amount: 3000, currency: 'ARS', validFrom: '2020-01-01' },
+          {
+            id: 8,
+            variant: 'SMALL',
+            routeId: null,
+            amount: 3000,
+            currency: 'ARS',
+            validFrom: '2020-01-01',
+          },
         ]),
       ),
       http.post(`${API}/admin/offerings/2/rates`, async ({ request }) => {
         sentBody = await request.json()
         return HttpResponse.json(
-          { id: 9, variant: 'LARGE', amount: 9000, currency: 'ARS', validFrom: '2099-01-01' },
+          {
+            id: 9,
+            variant: 'LARGE',
+            routeId: null,
+            amount: 9000,
+            currency: 'ARS',
+            validFrom: '2099-01-01',
+          },
           { status: 201 },
         )
       }),
@@ -325,7 +425,11 @@ describe('rates', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
 
     await waitFor(() =>
-      expect(sentBody).toEqual({ variant: 'LARGE', amount: 9000, validFrom: '2099-01-01' }),
+      expect(sentBody).toEqual({
+        variant: 'LARGE',
+        amount: 9000,
+        validFrom: '2099-01-01',
+      }),
     )
   })
 })
@@ -335,6 +439,7 @@ describe('schedules', () => {
     id: 11,
     dayOfWeek: 1,
     departureTime: '03:00:00',
+    routeId: 1,
     route: 'Rojas a Capital',
     capacity: 4,
     active: true,
@@ -389,7 +494,7 @@ describe('schedules', () => {
     expect(await within(item).findByText(/Horario guardado. Avisales/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(puts).toBe(1)
-    expect(sentBody).toEqual({ departureTime: '04:00', route: 'Rojas a Capital', capacity: 4 })
+    expect(sentBody).toEqual({ departureTime: '04:00', routeId: 1, capacity: 4 })
   })
 
   it('shows the departures that stop a smaller capacity', async () => {
@@ -405,6 +510,7 @@ describe('schedules', () => {
                 id: 50,
                 date: '2099-01-05',
                 departureTime: '03:00:00',
+                routeId: 1,
                 route: 'Rojas a Capital',
                 capacity: 4,
                 bookedSeats: 3,
@@ -438,7 +544,15 @@ describe('schedules', () => {
       http.post(`${API}/admin/offerings/3/schedules`, async ({ request }) => {
         sentBody = await request.json()
         return HttpResponse.json(
-          { id: 30, dayOfWeek: 2, departureTime: null, route: null, capacity: 4, active: true },
+          {
+            id: 30,
+            dayOfWeek: 2,
+            departureTime: null,
+            routeId: null,
+            route: null,
+            capacity: 4,
+            active: true,
+          },
           { status: 201 },
         )
       }),
@@ -464,7 +578,7 @@ describe('schedules', () => {
 
   it('sends parcels to the schedules of the departures they travel on', async () => {
     server.use(
-      http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([doorToDoor, parcels])),
+      http.get(`${API}/admin/offerings`, () => HttpResponse.json([doorToDoor, parcels])),
       http.get(`${API}/admin/offerings/1/schedules`, () => HttpResponse.json([monday])),
       http.get(`${API}/admin/offerings/2/schedules`, () => HttpResponse.json([])),
       ...asAdmin,
@@ -476,6 +590,31 @@ describe('schedules', () => {
 
     expect(screen.getByText(/viajan en las salidas de Puerta a puerta/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Agregar horario' })).not.toBeInTheDocument()
+  })
+
+  it('loads the own departures of the parcels, without capacity', async () => {
+    let sentBody: unknown
+    server.use(
+      http.get(`${API}/admin/offerings`, () =>
+        HttpResponse.json([{ ...parcels, baseOfferingId: null }]),
+      ),
+      http.post(`${API}/admin/offerings/2/schedules`, async ({ request }) => {
+        sentBody = await request.json()
+        return HttpResponse.json({ ...monday, id: 40, capacity: null }, { status: 201 })
+      }),
+      ...asAdmin,
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/horarios')
+
+    await user.selectOptions(await screen.findByLabelText('Día'), 'Lunes')
+    await user.type(screen.getByLabelText('Hora de salida'), '09:00')
+    await user.selectOptions(screen.getByLabelText('Recorrido'), 'Rojas a Capital')
+    expect(screen.queryByLabelText('Cupo')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Agregar horario' }))
+
+    expect(await screen.findByText('Horario agregado')).toBeInTheDocument()
+    expect(sentBody).toEqual({ dayOfWeek: 1, departureTime: '09:00', routeId: 1 })
   })
 
   it('still lets the change be made when the bookings cannot be checked, and shows its error', async () => {
@@ -490,7 +629,7 @@ describe('schedules', () => {
 
     const item = await screen.findByRole('listitem', { name: /Lunes/ })
     await user.click(within(item).getByRole('button', { name: 'Editar' }))
-    await user.type(within(item).getByLabelText('Recorrido'), ' Federal')
+    await user.selectOptions(within(item).getByLabelText('Recorrido'), 'Ida a Ezeiza')
     await user.click(within(item).getByRole('button', { name: 'Guardar cambios' }))
     expect(await screen.findByText(/No pudimos revisar si hay reservas/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Sí, cambiar' }))
@@ -558,7 +697,7 @@ describe('contact', () => {
       ...asAdmin,
     )
     const user = userEvent.setup()
-    renderApp('/admin/configuracion/contacto')
+    renderApp('/admin/configuracion/empresa')
     return { user, sent, whatsapp: await screen.findByLabelText('WhatsApp') }
   }
 

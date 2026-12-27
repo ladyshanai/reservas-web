@@ -2,15 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getOfferingRates, getOfferings, getSlots } from '../api/catalogApi'
 import { catalogKeys } from './catalogKeys'
 
-/** Every active offering of the company. */
-export function useOfferings() {
-  return useQuery({
-    queryKey: catalogKeys.offerings,
-    queryFn: ({ signal }) => getOfferings(signal),
-  })
-}
-
-/** Active offerings of one kind (see OFFERING_CODES), e.g. the door to door ones. */
+/** Bookable offerings of one kind (see OFFERING_CODES), e.g. the door to door ones. */
 export function useOfferingsWithCode(code: string) {
   return useQuery({
     queryKey: catalogKeys.offerings,

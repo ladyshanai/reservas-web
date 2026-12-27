@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BookingCalendar } from '../../../shared/booking/BookingCalendar'
 import { confirmationState } from '../../../shared/booking/confirmation'
+import { isPaidDirectly } from '../../../shared/booking/paymentMethods'
 import { PAID_BOOKING_STEPS, formStep } from '../../../shared/booking/bookingSteps'
 import { formatDayTitle } from '../../../shared/format/dates'
 import { BOOKING_CONFIRMED_PATH } from '../../../shared/routing/paths'
@@ -16,12 +17,14 @@ import {
   Spinner,
   Stepper,
 } from '../../../shared/ui'
-import { OFFERING_CODES, rateOn, useOfferingRates, useOfferingsWithCode } from '../../catalog'
+import { OFFERING_CODES, useOfferingRates, useOfferingsWithCode } from '../../catalog'
+import { usePublicOffering } from '../../company'
 import { getExclusiveTripCalendar } from '../api/exclusiveTripsApi'
 import { ExclusiveTripForm } from '../components/ExclusiveTripForm'
-import { exclusiveTripKeys, useAvailableDays } from '../hooks/useExclusiveTrips'
+import { exclusiveTripKeys, useAvailableDays, useTripRoutes } from '../hooks/useExclusiveTrips'
 
 export function NewExclusiveTripPage() {
+  const service = usePublicOffering(OFFERING_CODES.EXCLUSIVE)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   return (
@@ -41,6 +44,7 @@ export function NewExclusiveTripPage() {
         <BookingCalendar
           queryKey={exclusiveTripKeys.calendar}
           fetchDays={getExclusiveTripCalendar}
+          daysAhead={service?.windowDays}
           selectedDate={selectedDate}
           onSelect={setSelectedDate}
         />
@@ -60,30 +64,34 @@ export function NewExclusiveTripPage() {
   )
 }
 
-/** Inside the modal: the trip form for the chosen day, with its passenger limit and price. */
+/** Inside the modal: the trip form for the chosen day, with its passenger limit, routes and prices. */
 function DayTrip({ date }: { readonly date: string }) {
   const navigate = useNavigate()
   const days = useAvailableDays()
   const offerings = useOfferingsWithCode(OFFERING_CODES.EXCLUSIVE)
   const rates = useOfferingRates(offerings.data?.[0]?.id ?? null)
-  const error = days.error ?? offerings.error ?? rates.error
+  const routes = useTripRoutes()
+  const error = days.error ?? offerings.error ?? rates.error ?? routes.error
   // Taken from the fresh list: if the day was taken meanwhile, the form disappears.
   const day = days.data?.find((availableDay) => availableDay.date === date)
 
   if (error) return <Alert tone="error">{error.message}</Alert>
-  if (!days.data || !rates.data) return <Spinner />
+  if (!days.data || !rates.data || !routes.data) return <Spinner />
   if (!day) return <Alert tone="info">Ese día ya no está disponible. Elegí otro día.</Alert>
 
   return (
     <ExclusiveTripForm
       key={day.date}
       day={day}
-      price={rateOn(rates.data, day.date)}
+      routes={routes.data}
+      rates={rates.data}
       onBooked={(created, codeSentBy) =>
         navigate(BOOKING_CONFIRMED_PATH, {
           state: confirmationState(
             created,
-            'Te guardamos el día. Pagá para confirmar el viaje.',
+            isPaidDirectly(created.paymentOptions)
+              ? 'Te guardamos el día mientras le pagás a la empresa.'
+              : 'Te guardamos el día. Pagá para confirmar el viaje.',
             codeSentBy,
           ),
         })

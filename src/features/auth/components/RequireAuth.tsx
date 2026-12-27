@@ -40,6 +40,7 @@ export function RequireAuth({ children, role }: RequireAuthProps) {
   if (role && user.role !== role) {
     return (
       <div className="mx-auto max-w-md px-4 py-10">
+        <h1 className="sr-only">Sin permiso</h1>
         <Alert tone="error">No tenés permiso para ver esta sección.</Alert>
       </div>
     )

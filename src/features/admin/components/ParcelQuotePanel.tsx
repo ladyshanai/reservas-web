@@ -1,6 +1,7 @@
 import { Alert, ConfirmButton } from '../../../shared/ui'
-import { useParcelBasePrices, type Parcel } from '../../parcels'
+import type { Parcel } from '../../parcels'
 import { useChangeParcelStatus } from '../hooks/useAdmin'
+import { useParcelBasePrice } from '../hooks/useParcelBasePrice'
 import { ParcelQuoteForm } from './ParcelQuoteForm'
 
 export interface ParcelQuotePanelProps {
@@ -12,7 +13,7 @@ export interface ParcelQuotePanelProps {
 /** Quote the request (or correct its price), or reject it. */
 export function ParcelQuotePanel({ parcel, focusesPrice }: ParcelQuotePanelProps) {
   const changeStatus = useChangeParcelStatus(parcel.id)
-  const basePrice = useParcelBasePrices().priceOn(parcel.date, parcel.size)
+  const basePrice = useParcelBasePrice(parcel)
 
   return (
     <div className="flex flex-col gap-3">

@@ -15,6 +15,7 @@ const HOW_IT_WORKS = [
 /** Home page of the public layer: the company's services and how to book them. */
 export function LandingPage() {
   const { data: company, isPending, isError } = useCompany()
+  const isTakingBookings = company?.offerings.length !== 0
   return (
     <PageContainer width="wide">
       <section className="flex flex-col gap-3 text-center sm:py-4">
@@ -22,7 +23,9 @@ export function LandingPage() {
           {company ? `Bienvenido a ${company.name}` : 'Bienvenido'}
         </h1>
         <p className="mx-auto max-w-xl text-lg text-ink-muted text-pretty">
-          Elegí un servicio y reservá en un minuto, sin crear una cuenta.
+          {isTakingBookings
+            ? 'Elegí un servicio y reservá en un minuto, sin crear una cuenta.'
+            : 'Por el momento no estamos tomando reservas nuevas.'}
         </p>
         <p className="text-sm text-ink-muted">
           ¿Ya reservaste?{' '}
@@ -56,30 +59,36 @@ export function LandingPage() {
         </div>
       )}
 
-      <section aria-labelledby="how-it-works" className="flex flex-col gap-4 pt-4">
-        <h2 id="how-it-works" className="text-center text-lg font-semibold tracking-tight">
-          ¿Cómo funciona?
-        </h2>
-        <ol className="grid gap-4 sm:grid-cols-3">
-          {HOW_IT_WORKS.map(({ icon: Icon, title, text }, index) => (
-            <li
-              key={title}
-              className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-accent text-on-accent">
-                <Icon aria-hidden className="size-5" />
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <p className="font-semibold">
-                  <span className="sr-only">Paso {index + 1}: </span>
-                  {title}
-                </p>
-                <p className="text-sm text-ink-muted">{text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {isTakingBookings && <HowItWorks />}
     </PageContainer>
+  )
+}
+
+function HowItWorks() {
+  return (
+    <section aria-labelledby="how-it-works" className="flex flex-col gap-4 pt-4">
+      <h2 id="how-it-works" className="text-center text-lg font-semibold tracking-tight">
+        ¿Cómo funciona?
+      </h2>
+      <ol className="grid gap-4 sm:grid-cols-3">
+        {HOW_IT_WORKS.map(({ icon: Icon, title, text }, index) => (
+          <li
+            key={title}
+            className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-accent text-on-accent">
+              <Icon aria-hidden className="size-5" />
+            </span>
+            <div className="flex flex-col gap-0.5">
+              <p className="font-semibold">
+                <span className="sr-only">Paso {index + 1}: </span>
+                {title}
+              </p>
+              <p className="text-sm text-ink-muted">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

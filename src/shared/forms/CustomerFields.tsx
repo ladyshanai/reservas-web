@@ -1,12 +1,8 @@
 import type { FieldErrors, UseFormRegister } from 'react-hook-form'
+import type { ContactChannel } from '../booking/types'
 import { FormSection, RadioGroupField, TextField } from '../ui'
 import { CONTACT_CHANNEL_LABELS, type BookedBy, type CustomerFormValues } from './customer'
 import { PhoneField } from './PhoneField'
-
-const CHANNEL_OPTIONS = Object.entries(CONTACT_CHANNEL_LABELS).map(([value, label]) => ({
-  value,
-  label,
-}))
 
 /** Any form with the customer's contact data under "customer". */
 interface WithCustomer {
@@ -16,12 +12,12 @@ interface WithCustomer {
 const TEXTS: Record<BookedBy, { title: string; phoneHint: string; channel: string }> = {
   CUSTOMER: {
     title: 'Tus datos',
-    phoneHint: 'Con este teléfono y el código de reserva vas a poder consultarla.',
+    phoneHint: 'La empresa lo usa para coordinar con vos.',
     channel: '¿Por dónde te mandamos el código de reserva?',
   },
   COMPANY: {
     title: 'Datos del cliente',
-    phoneHint: 'Con este teléfono y el código, el cliente consulta y paga su reserva.',
+    phoneHint: 'Para coordinar con el cliente.',
     channel: '¿Por dónde le mandamos el código de reserva?',
   },
 }
@@ -30,6 +26,8 @@ export interface CustomerFieldsProps<T extends WithCustomer> {
   readonly register: UseFormRegister<T>
   readonly errors: FieldErrors<WithCustomer>
   readonly bookedBy?: BookedBy
+  /** Messages the company sends; it asks for one only if there is something to choose. */
+  readonly channels: readonly ContactChannel[]
 }
 
 /** Who travels or sends, so the company can reach them. No account is needed. */
@@ -37,6 +35,7 @@ export function CustomerFields<T extends WithCustomer>({
   register,
   errors,
   bookedBy = 'CUSTOMER',
+  channels,
 }: CustomerFieldsProps<T>) {
   // Every form that uses this component has the same "customer" shape.
   const registerField = register as unknown as UseFormRegister<WithCustomer>
@@ -57,12 +56,14 @@ export function CustomerFields<T extends WithCustomer>({
         error={errors.customer?.phone?.message}
         {...registerField('customer.phone')}
       />
-      <RadioGroupField
-        legend={texts.channel}
-        options={CHANNEL_OPTIONS}
-        error={errors.customer?.notifyBy?.message}
-        {...registerField('customer.notifyBy')}
-      />
+      {channels.length > 1 && (
+        <RadioGroupField
+          legend={texts.channel}
+          options={channels.map((value) => ({ value, label: CONTACT_CHANNEL_LABELS[value] }))}
+          error={errors.customer?.notifyBy?.message}
+          {...registerField('customer.notifyBy')}
+        />
+      )}
       <TextField
         label="Email (opcional)"
         type="email"

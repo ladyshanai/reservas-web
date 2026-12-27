@@ -1,30 +1,31 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
-import { anonymous, csrfHandler, problem } from '../../test/handlers'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { anonymous, company, csrfHandler, problem } from '../../test/handlers'
 import {
   bookingSummary,
+  optionsOf,
   calendarDays,
   CODE,
   created,
+  customerParcel,
+  customerTrip,
   freezeToday,
   openDay,
-  parcelFixture,
-  PHONE,
   PUBLIC,
-  tripFixture,
 } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { CustomerBooking } from './types'
 
-const NOT_FOUND = 'No encontramos una reserva con ese código y teléfono.'
+const NOT_FOUND = 'No encontramos una reserva con ese código.'
 
 function doorToDoor(overrides: Partial<CustomerBooking['booking']> = {}): CustomerBooking {
   return {
     kind: 'DOOR_TO_DOOR',
     booking: bookingSummary(overrides),
+    paymentOptions: optionsOf(bookingSummary(overrides)),
     transfer: {
       originAddress: 'San Martín 123',
       destinationAddress: 'Aeroparque',
@@ -32,40 +33,57 @@ function doorToDoor(overrides: Partial<CustomerBooking['booking']> = {}): Custom
     },
     parcel: null,
     exclusiveTrip: null,
+    paymentStatus: 'APPROVED',
+    cancellation: null,
   }
 }
 
-function withParcel(parcel = parcelFixture()): CustomerBooking {
+function withParcel(parcel = customerParcel()): CustomerBooking {
   return {
     kind: 'PARCEL',
     booking: bookingSummary({ offeringName: 'Paquetería', status: parcel.status, seats: 0 }),
+    paymentOptions: null,
     transfer: null,
     parcel,
     exclusiveTrip: null,
+    paymentStatus: null,
+    cancellation: null,
   }
 }
 
-function withTrip(trip = tripFixture()): CustomerBooking {
+function withTrip(trip = customerTrip()): CustomerBooking {
   return {
     kind: 'EXCLUSIVE_TRIP',
     booking: bookingSummary({ offeringName: 'Viaje exclusivo', status: trip.status }),
+    paymentOptions: optionsOf(bookingSummary({ status: trip.status })),
     transfer: null,
     parcel: null,
     exclusiveTrip: trip,
+    paymentStatus: null,
+    cancellation: null,
   }
 }
 
-/** Answers the lookup with whatever `current` returns at that moment. */
-function lookupReturns(current: () => CustomerBooking, onBody?: (body: unknown) => void) {
-  return http.post(`${PUBLIC}/booking-lookups`, async ({ request }) => {
-    onBody?.(await request.json())
-    return HttpResponse.json(current())
-  })
+const PUBLIC_VIEW = {
+  code: CODE,
+  offeringName: 'Puerta a puerta',
+  date: '2026-12-14',
+  status: 'PENDING_PAYMENT',
 }
 
-async function lookUp(user: UserEvent, code = CODE, phone = PHONE) {
+const noBookings = http.get(`${PUBLIC}/bookings`, () => HttpResponse.json([]))
+
+/** This browser may manage the booking: it gets whatever `current` returns at that moment. */
+function opensHere(current: () => CustomerBooking) {
+  return http.get(`${PUBLIC}/bookings/${CODE}`, () => HttpResponse.json(current()))
+}
+
+const notHere = http.get(`${PUBLIC}/bookings/:code`, () =>
+  problem(404, 'No encontramos esa reserva en este dispositivo.'),
+)
+
+async function lookUp(user: UserEvent, code = CODE) {
   await user.type(await screen.findByLabelText('Código de reserva'), code)
-  await user.type(screen.getByLabelText('Teléfono'), phone)
   await user.click(screen.getByRole('button', { name: 'Buscar reserva' }))
 }
 
@@ -74,52 +92,44 @@ function jpeg(name: string): File {
 }
 
 describe('looking up a booking', () => {
-  it('finds it with the code written in any format and the phone', async () => {
-    let sentBody: unknown
+  it('opens it with only the code, in any format, where it was booked', async () => {
     server.use(
-      csrfHandler,
-      lookupReturns(
-        () => doorToDoor(),
-        (body) => (sentBody = body),
-      ),
+      noBookings,
+      opensHere(() => doorToDoor()),
     )
     const user = userEvent.setup()
-    renderApp('/mi-reserva')
+    const { router } = renderApp('/mi-reserva')
 
-    await lookUp(user, '33ym-zcex', '2474 55-1234')
+    expect(screen.queryByLabelText('Teléfono')).not.toBeInTheDocument()
+    await lookUp(user, '33ym-zcex')
 
     const card = await screen.findByRole('article', { name: 'Puerta a puerta' })
     expect(within(card).getByText('33YM ZCEX')).toBeInTheDocument()
     expect(within(card).getByText(/San Martín 123 → Aeroparque/)).toBeInTheDocument()
     expect(within(card).getByText('Confirmada')).toBeInTheDocument()
-    expect(sentBody).toEqual({ code: CODE, phone: '2474 55-1234' })
+    // After "#": browsers never send it to the server.
+    expect(router.state.location).toMatchObject({ hash: `#codigo=${CODE}`, search: '' })
   })
 
-  it('explains how to write the phone, as when booking, and sends it as typed', async () => {
-    let sentBody: unknown
+  it('lists the bookings of this device, which open without typing the code', async () => {
     server.use(
-      csrfHandler,
-      lookupReturns(
-        () => doorToDoor(),
-        (body) => (sentBody = body),
-      ),
+      http.get(`${PUBLIC}/bookings`, () => HttpResponse.json([PUBLIC_VIEW])),
+      opensHere(() => doorToDoor()),
     )
     const user = userEvent.setup()
     renderApp('/mi-reserva')
 
-    expect(await screen.findByLabelText('Teléfono')).toHaveAccessibleDescription(
-      /Celular con código de área, sin 0 ni 15.*El mismo que dejaste al reservar/,
-    )
-    await lookUp(user, CODE, '+54 9 2474 15 55-1234')
+    await user.click(await screen.findByRole('link', { name: /Puerta a puerta.*33YM ZCEX/ }))
 
-    await screen.findByRole('article', { name: 'Puerta a puerta' })
-    expect(sentBody).toEqual({ code: CODE, phone: '+54 9 2474 15 55-1234' })
+    expect(await screen.findByRole('article', { name: 'Puerta a puerta' })).toBeInTheDocument()
   })
 
-  it('shows the same message for a wrong code or phone, and asks again on retry', async () => {
+  it('shows why a code was not found, and asks again on retry', async () => {
     let attempts = 0
     server.use(
       csrfHandler,
+      noBookings,
+      notHere,
       http.post(`${PUBLIC}/booking-lookups`, () => {
         attempts += 1
         return problem(404, NOT_FOUND)
@@ -136,10 +146,11 @@ describe('looking up a booking', () => {
   })
 
   it('checks the code format before asking the backend', async () => {
+    server.use(noBookings)
     const user = userEvent.setup()
     renderApp('/mi-reserva')
 
-    await lookUp(user, 'ABC', '2474551234')
+    await lookUp(user, 'ABC')
 
     expect(await screen.findByText('El código tiene 8 letras y números')).toBeInTheDocument()
   })
@@ -147,6 +158,8 @@ describe('looking up a booking', () => {
   it('shows the block after too many failed attempts', async () => {
     server.use(
       csrfHandler,
+      noBookings,
+      notHere,
       http.post(`${PUBLIC}/booking-lookups`, () =>
         problem(429, 'Demasiados intentos. Esperá unos minutos y volvé a probar.'),
       ),
@@ -160,9 +173,9 @@ describe('looking up a booking', () => {
   })
 
   it('opens the booking right away coming from the confirmation screen', async () => {
-    let sentBody: unknown
     server.use(
       csrfHandler,
+      http.get(`${PUBLIC}/exclusive-trips/routes`, () => HttpResponse.json([])),
       http.get(`${PUBLIC}/exclusive-trips/available-days`, () =>
         HttpResponse.json([{ date: '2026-12-15', maxPassengers: 4 }]),
       ),
@@ -176,7 +189,13 @@ describe('looking up a booking', () => {
       ),
       http.get(`${PUBLIC}/offerings/3/rates`, () =>
         HttpResponse.json([
-          { variant: 'STANDARD', amount: 90000, currency: 'ARS', validFrom: '2026-12-01' },
+          {
+            variant: 'STANDARD',
+            routeId: null,
+            amount: 90000,
+            currency: 'ARS',
+            validFrom: '2026-12-01',
+          },
         ]),
       ),
       http.post(`${PUBLIC}/exclusive-trips`, () =>
@@ -184,10 +203,8 @@ describe('looking up a booking', () => {
           status: 201,
         }),
       ),
-      lookupReturns(
-        () => withTrip(),
-        (body) => (sentBody = body),
-      ),
+      noBookings,
+      opensHere(() => withTrip()),
     )
     const user = userEvent.setup()
     freezeToday()
@@ -204,10 +221,10 @@ describe('looking up a booking', () => {
 
     expect(await screen.findByRole('article', { name: /Viaje exclusivo/ })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/mi-reserva')
-    expect(sentBody).toEqual({ code: CODE, phone: PHONE })
   })
 
   it('sends to the lookup page when the confirmation is opened directly', async () => {
+    server.use(noBookings)
     const { router } = renderApp('/reserva-confirmada')
 
     expect(await screen.findByLabelText('Código de reserva')).toBeInTheDocument()
@@ -226,12 +243,13 @@ describe('looking up a booking', () => {
 })
 
 describe('acting on a booking', () => {
-  it('cancels a trip after confirming, with the code and phone', async () => {
+  it('cancels a trip after confirming, without asking for the phone', async () => {
     let current = doorToDoor()
     let sentBody: unknown
     server.use(
       csrfHandler,
-      lookupReturns(() => current),
+      noBookings,
+      opensHere(() => current),
       http.patch(`${PUBLIC}/bookings/${CODE}`, async ({ request }) => {
         sentBody = await request.json()
         current = doorToDoor({ status: 'CANCELLED' })
@@ -248,18 +266,19 @@ describe('acting on a booking', () => {
 
     await waitFor(() => expect(within(card).getByText('Cancelada')).toBeInTheDocument())
     expect(within(card).queryByRole('button', { name: 'Cancelar reserva' })).not.toBeInTheDocument()
-    expect(sentBody).toEqual({ phone: PHONE, status: 'CANCELLED' })
+    expect(sentBody).toEqual({ status: 'CANCELLED' })
   })
 
   it('accepts the price of a parcel', async () => {
-    let current = withParcel(parcelFixture({ status: 'QUOTED', quotedPrice: 5000 }))
+    let current = withParcel(customerParcel({ status: 'QUOTED', quotedPrice: 5000 }))
     let sentBody: unknown
     server.use(
       csrfHandler,
-      lookupReturns(() => current),
+      noBookings,
+      opensHere(() => current),
       http.patch(`${PUBLIC}/bookings/${CODE}`, async ({ request }) => {
         sentBody = await request.json()
-        current = withParcel(parcelFixture({ status: 'CONFIRMED', quotedPrice: 5000 }))
+        current = withParcel(customerParcel({ status: 'CONFIRMED', quotedPrice: 5000 }))
         return HttpResponse.json(current)
       }),
     )
@@ -272,20 +291,18 @@ describe('acting on a booking', () => {
     await user.click(within(card).getByRole('button', { name: 'Aceptar precio' }))
 
     await waitFor(() => expect(within(card).getByText('Confirmada')).toBeInTheDocument())
-    expect(sentBody).toEqual({ phone: PHONE, status: 'CONFIRMED' })
+    expect(sentBody).toEqual({ status: 'CONFIRMED' })
   })
 
-  it('uploads parcel photos one by one, each with the phone', async () => {
-    const phones: unknown[] = []
-    let photoIds: number[] = []
+  it('uploads parcel photos one by one, in order', async () => {
+    const sent: unknown[] = []
     server.use(
       csrfHandler,
-      lookupReturns(() => withParcel(parcelFixture({ photoIds }))),
+      noBookings,
+      opensHere(() => withParcel(customerParcel({ photoCount: sent.length }))),
       http.post(`${PUBLIC}/parcels/${CODE}/photos`, async ({ request }) => {
-        const form = await request.formData()
-        phones.push(form.get('phone'))
-        photoIds = [...photoIds, photoIds.length + 1]
-        return HttpResponse.json({ id: photoIds.length }, { status: 201 })
+        sent.push([...(await request.formData()).keys()])
+        return HttpResponse.json({ contentType: 'image/jpeg', sizeBytes: 9 }, { status: 201 })
       }),
     )
     const user = userEvent.setup()
@@ -298,13 +315,14 @@ describe('acting on a booking', () => {
     ])
 
     expect(await screen.findByText('2 fotos cargadas.')).toBeInTheDocument()
-    expect(phones).toEqual([PHONE, PHONE])
+    expect(sent).toEqual([['photo'], ['photo']])
   })
 
   it('does not upload files that are not JPG or PNG, nor more than 5 photos', async () => {
     server.use(
       csrfHandler,
-      lookupReturns(() => withParcel(parcelFixture({ photoIds: [1, 2, 3, 4] }))),
+      noBookings,
+      opensHere(() => withParcel(customerParcel({ photoCount: 4 }))),
     )
     const user = userEvent.setup({ applyAccept: false })
     renderApp('/mi-reserva')
@@ -323,10 +341,11 @@ describe('acting on a booking', () => {
     let sentBody: unknown
     server.use(
       csrfHandler,
-      lookupReturns(() => current),
+      noBookings,
+      opensHere(() => current),
       http.patch(`${PUBLIC}/bookings/${CODE}`, async ({ request }) => {
         sentBody = await request.json()
-        current = withTrip(tripFixture({ status: 'CANCELLED' }))
+        current = withTrip(customerTrip({ status: 'CANCELLED' }))
         return HttpResponse.json(current)
       }),
     )
@@ -342,20 +361,182 @@ describe('acting on a booking', () => {
     await user.click(within(card).getByRole('button', { name: 'Sí, cancelar' }))
 
     await waitFor(() => expect(within(card).getByText('Cancelada')).toBeInTheDocument())
-    expect(sentBody).toEqual({ phone: PHONE, status: 'CANCELLED' })
+    expect(sentBody).toEqual({ status: 'CANCELLED' })
   })
 
   it('goes back to the search to look up another booking', async () => {
     server.use(
       csrfHandler,
-      lookupReturns(() => doorToDoor()),
+      noBookings,
+      opensHere(() => doorToDoor()),
     )
     const user = userEvent.setup()
     renderApp('/mi-reserva')
 
     await lookUp(user)
-    await user.click(await screen.findByRole('button', { name: 'Consultar otra reserva' }))
+    await user.click(await screen.findByRole('button', { name: 'Ver otra reserva' }))
 
-    expect(screen.getByRole('button', { name: 'Buscar reserva' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Buscar reserva' })).toBeInTheDocument()
+  })
+})
+
+describe('a booking this browser has no access to', () => {
+  it('only shows its status, and opens it with an access code', async () => {
+    let hasAccess = false
+    let sentBody: unknown
+    server.use(
+      csrfHandler,
+      noBookings,
+      http.get(`${PUBLIC}/bookings/${CODE}`, () =>
+        hasAccess
+          ? HttpResponse.json(doorToDoor())
+          : problem(404, 'No encontramos esa reserva en este dispositivo.'),
+      ),
+      http.post(`${PUBLIC}/booking-lookups`, () => HttpResponse.json(PUBLIC_VIEW)),
+      http.post(`${PUBLIC}/bookings/${CODE}/accesses`, async ({ request }) => {
+        sentBody = await request.json()
+        hasAccess = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp(`/mi-reserva#codigo=${CODE}`)
+
+    const card = await screen.findByRole('article', { name: 'Reserva 33YM ZCEX' })
+    expect(within(card).getByText('Pago pendiente')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancelar|Pagar|otro dispositivo/ })).toBeNull()
+
+    await user.click(within(card).getByRole('button', { name: 'Entrar a mi reserva' }))
+    expect(await within(card).findByText('Ingresá el código de acceso')).toBeInTheDocument()
+    await user.type(within(card).getByLabelText('Código de acceso'), 'k7mq 3xpa')
+    await user.click(within(card).getByRole('button', { name: 'Entrar a mi reserva' }))
+
+    expect(await screen.findByRole('article', { name: 'Puerta a puerta' })).toBeInTheDocument()
+    expect(sentBody).toEqual({ accessCode: 'K7MQ3XPA' })
+  })
+
+  it('explains a wrong or expired access code', async () => {
+    const invalid = 'El código de acceso no es correcto o ya venció. Pedí uno nuevo.'
+    server.use(
+      csrfHandler,
+      noBookings,
+      notHere,
+      http.post(`${PUBLIC}/booking-lookups`, () => HttpResponse.json(PUBLIC_VIEW)),
+      http.post(`${PUBLIC}/bookings/${CODE}/accesses`, () => problem(422, invalid)),
+    )
+    const user = userEvent.setup()
+    renderApp(`/mi-reserva#codigo=${CODE}`)
+
+    await user.type(await screen.findByLabelText('Código de acceso'), 'K7MQ3XPA')
+    await user.click(screen.getByRole('button', { name: 'Entrar a mi reserva' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(invalid)
+  })
+})
+
+describe('where a booking can be opened', () => {
+  it('gives a code for another device, which is gone when the dialog closes', async () => {
+    let issued = 0
+    server.use(
+      csrfHandler,
+      noBookings,
+      opensHere(() => doorToDoor()),
+      http.post(`${PUBLIC}/bookings/${CODE}/access-codes`, () => {
+        issued += 1
+        return HttpResponse.json(
+          { accessCode: 'K7MQ3XPA', expiresAt: new Date(Date.now() + 600_000).toISOString() },
+          { status: 201 },
+        )
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp(`/mi-reserva#codigo=${CODE}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Usar en otro dispositivo' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Usar en otro dispositivo' })
+    expect(issued).toBe(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Generar código de acceso' }))
+
+    expect(await within(dialog).findByLabelText('Código de acceso')).toHaveTextContent('K7MQ 3XPA')
+    expect(within(dialog).getByText(/Sirve una sola vez, hasta las/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByText('K7MQ 3XPA')).not.toBeInTheDocument()
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }])).not.toContain('K7MQ')
+  })
+
+  it('forgets it on this device after asking', async () => {
+    let forgotten = false
+    server.use(
+      csrfHandler,
+      noBookings,
+      opensHere(() => doorToDoor()),
+      http.delete(`${PUBLIC}/bookings/${CODE}/accesses/current`, () => {
+        forgotten = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    const { router } = renderApp(`/mi-reserva#codigo=${CODE}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Olvidar en este dispositivo' }))
+    expect(forgotten).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Sí, olvidar' }))
+
+    expect(await screen.findByText(/ya no se puede abrir en este dispositivo/)).toBeInTheDocument()
+    expect(forgotten).toBe(true)
+    expect(router.state.location.hash).toBe('')
+  })
+})
+
+describe('time to cancel', () => {
+  const until = '2026-12-13T03:00:00'
+
+  async function open(found: CustomerBooking) {
+    server.use(
+      noBookings,
+      opensHere(() => found),
+      http.get(PUBLIC, () => HttpResponse.json({ ...company, whatsapp: '2475408616' })),
+    )
+    renderApp(`/mi-reserva#codigo=${CODE}`)
+    return within(await screen.findByRole('article'))
+  }
+
+  beforeEach(freezeToday)
+
+  it('says until when a confirmed booking can be cancelled', async () => {
+    const card = await open({ ...doorToDoor(), cancellation: { until, isOver: false } })
+
+    expect(
+      card.getByText(/Podés cancelarla desde acá hasta las 03:00 del domingo 13\/12\/2026/),
+    ).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Cancelar reserva' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a trip', doorToDoor()],
+    ['a parcel', withParcel(customerParcel({ status: 'CONFIRMED' }))],
+    ['an exclusive trip', withTrip()],
+  ])('shows how to reach the company once it is over: %s', async (_, found) => {
+    const card = await open({
+      ...found,
+      booking: { ...found.booking, status: 'CONFIRMED' },
+      cancellation: { until, isOver: true },
+    })
+
+    expect(card.getByText(/para cancelarla, comunicate con la empresa/)).toBeInTheDocument()
+    expect(await card.findByRole('link', { name: 'WhatsApp 2475408616' })).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: /^Cancelar/ })).not.toBeInTheDocument()
+  })
+
+  it('warns before confirming when only the company could cancel it then', async () => {
+    const card = await open({
+      ...doorToDoor({ status: 'PENDING_PAYMENT' }),
+      cancellation: { until: '2026-12-09T03:00:00', isOver: false },
+    })
+
+    expect(
+      card.getByText('Una vez confirmada, solo la empresa puede cancelarla.'),
+    ).toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Cancelar reserva' })).toBeInTheDocument()
   })
 })

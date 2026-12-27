@@ -17,6 +17,9 @@ afterEach(() => {
 
 afterAll(() => server.close())
 
+// jsdom cannot scroll; the router asks for it on every navigation.
+window.scrollTo = () => undefined
+
 // jsdom has no modal <dialog> yet: just enough of it for the components (open flag and close event).
 if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {

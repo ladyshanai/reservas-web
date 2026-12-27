@@ -8,13 +8,18 @@ export interface Offering {
 }
 
 /** A departure that can still be booked. */
-export interface Slot {
+export interface Departure {
   readonly id: number
   /** "YYYY-MM-DD" */
   readonly date: string
   /** "HH:mm:ss" */
   readonly departureTime: string
-  readonly route: string
+  readonly routeId: number | null
+  readonly route: string | null
+}
+
+/** A departure that carries passengers. */
+export interface Slot extends Departure {
   readonly freeSeats: number
 }
 
@@ -24,6 +29,8 @@ export interface Slot {
  */
 export interface OfferingRate {
   readonly variant: string
+  /** Null for the price of every route without its own. */
+  readonly routeId: number | null
   readonly amount: number
   readonly currency: string
   readonly validFrom: string

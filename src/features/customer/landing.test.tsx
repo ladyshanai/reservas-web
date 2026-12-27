@@ -69,9 +69,7 @@ describe('public landing', () => {
   it('keeps working with generic branding when the company cannot be loaded', async () => {
     server.use(
       anonymous,
-      http.get(`${API}/public/companies/test-company`, () =>
-        problem(404, 'La empresa indicada no existe o no está activa.'),
-      ),
+      http.get(`${API}/public/companies/test-company`, () => problem(500, 'Algo salió mal.')),
     )
 
     renderApp('/')

@@ -2,13 +2,22 @@ import { CalendarDays, CircleCheck, Clock, Home, MessageCircle, Ticket } from 'l
 import { Navigate, useLocation } from 'react-router'
 import { BookingCodeCard } from '../../../shared/booking/BookingCodeCard'
 import { PAID_BOOKING_STEPS, QUOTED_BOOKING_STEPS } from '../../../shared/booking/bookingSteps'
-import { accessState, readConfirmation } from '../../../shared/booking/confirmation'
+import { readConfirmation } from '../../../shared/booking/confirmation'
+import { myBookingPath } from '../../../shared/booking/myBookingLink'
+import type { ContactChannel } from '../../../shared/booking/types'
 import { CONTACT_CHANNEL_LABELS } from '../../../shared/forms/customer'
 import { maskPhone } from '../../../shared/format/phone'
 import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { MY_BOOKING_PATH } from '../../../shared/routing/paths'
 import { ButtonLink, Card, DetailList, PageContainer, Stepper } from '../../../shared/ui'
 import { PaymentPrompt } from '../../payments'
+
+/** It never says that a message was sent when the company sends none. */
+function codeNotice(codeSentBy: ContactChannel | null, phone: string): string {
+  return codeSentBy === null
+    ? 'Copiá el código o sacale una captura: no enviamos mensajes automáticos.'
+    : `Te lo mandamos por ${CONTACT_CHANNEL_LABELS[codeSentBy]} al ${maskPhone(phone)}. Si no te llega, anotalo o sacale una captura.`
+}
 
 /** Shown once after booking: the code is what the customer needs to come back. */
 export function BookingConfirmationPage() {
@@ -18,8 +27,7 @@ export function BookingConfirmationPage() {
     // Opened directly (no booking just made): the lookup page is the useful place.
     return <Navigate to={MY_BOOKING_PATH} replace />
   }
-  const { booking, nextStep, codeSentBy } = confirmation
-  const access = { code: booking.code, phone: booking.customer.phone }
+  const { booking, paymentOptions, nextStep, codeSentBy } = confirmation
   const awaitingPayment = booking.status === 'PENDING_PAYMENT'
   // Paid bookings stop at "Pago"; a quoted request has reached its last step.
   const stepper = awaitingPayment
@@ -43,7 +51,7 @@ export function BookingConfirmationPage() {
           <p className="text-ink-muted">{nextStep}</p>
         </div>
 
-        <PaymentPrompt booking={booking} access={access} />
+        <PaymentPrompt booking={booking} options={paymentOptions} />
         <BookingCodeCard code={booking.code} />
 
         <DetailList
@@ -57,15 +65,14 @@ export function BookingConfirmationPage() {
             {
               icon: MessageCircle,
               label: 'Aviso',
-              value: `Te lo mandamos por ${CONTACT_CHANNEL_LABELS[codeSentBy]} al ${maskPhone(booking.customer.phone)}. Si no te llega, anotalo o sacale una captura. Con el código y tu teléfono podés consultarla en “Mi reserva”.`,
+              value: `${codeNotice(codeSentBy, booking.customer.phone)} En este dispositivo la ves completa en “Mi reserva”; en otro, con el código ves solo el estado.`,
             },
           ]}
         />
 
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
           <ButtonLink
-            to={MY_BOOKING_PATH}
-            state={accessState(access)}
+            to={myBookingPath(booking.code)}
             variant={awaitingPayment ? 'secondary' : 'primary'}
             icon={Ticket}
           >

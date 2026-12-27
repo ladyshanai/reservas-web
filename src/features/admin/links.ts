@@ -39,8 +39,11 @@ export function departureLink(date: string, slotId: number): string {
   return `${doorToDoorLink(date, null)}#${departureAnchor(slotId)}`
 }
 
-export function parcelsLink(status: BookingStatus, dates: LinkDates = {}): string {
-  return withParams(ADMIN_PARCELS_PATH, { [STATUS_PARAM]: status, ...dateParams(dates) })
+export function parcelsLink(status: BookingStatus | null, dates: LinkDates = {}): string {
+  return withParams(ADMIN_PARCELS_PATH, {
+    [STATUS_PARAM]: toStatusParam(status),
+    ...dateParams(dates),
+  })
 }
 
 export function exclusiveTripsLink(status: BookingStatus | null, dates: LinkDates = {}): string {

@@ -22,6 +22,7 @@ const departure = (
   bookedSeats: number,
   status: 'ACTIVE' | 'CANCELLED' = 'ACTIVE',
 ): DashboardDeparture => ({
+  offeringCode: 'DOOR_TO_DOOR',
   offeringName: 'Puerta a puerta',
   slot: {
     id,
@@ -62,10 +63,15 @@ const busy: Dashboard = {
     doorToDoorRefunds: 0,
     firstDoorToDoorRefundDate: null,
     exclusiveTripRefunds: 0,
+    doorToDoorCancelledPaid: 0,
+    firstDoorToDoorCancelledPaidDate: null,
+    exclusiveTripCancelledPaid: 0,
     lateParcelPickups: 1,
     lateParcelDeliveries: 0,
     unfinishedTrips: 1,
     tripsToReview: 0,
+    directPayments: [],
+    paymentAccountToReconnect: false,
     offeringsWithoutRate: [{ id: 2, name: 'Paquetería' }],
   },
 }
@@ -201,9 +207,36 @@ describe('admin home', () => {
   })
 })
 
+const NOW = new Date('2026-12-14T12:00:00Z')
+
 describe('pendingTasks', () => {
+  it('puts first the direct payments about to expire, each with its list', () => {
+    const payment = {
+      bookingId: 1,
+      offeringCode: 'DOOR_TO_DOOR',
+      date: '2026-12-16',
+      customerName: 'Ana López',
+      amount: 30000,
+      method: 'TRANSFER' as const,
+      dueAt: '2026-12-14T14:00:00Z',
+    }
+    const directPayments = [
+      payment,
+      { ...payment, bookingId: 2, offeringCode: 'EXCLUSIVE', method: null },
+      { ...payment, bookingId: 3, dueAt: '2026-12-14T16:00:00Z' },
+    ]
+    const pending = { ...quietDashboard.pending, directPayments }
+    const [first, trip, ...others] = pendingTasks({ ...quietDashboard, pending }, NOW, true)
+    expect(others).toEqual([])
+    expect(first.title).toMatch(/^Ana López: \$\s?30\.000 sin registrar$/)
+    expect(first.description).toMatch(/^Transferencia\. Vence a las \d\d:\d\d/)
+    expect(first.to).toBe('/admin/puerta-a-puerta?fecha=2026-12-16&estado=PENDING_PAYMENT')
+    expect(trip.description).toMatch(/^Vence a las/)
+    expect(trip.to).toBe('/admin/exclusivos?estado=PENDING_PAYMENT')
+  })
+
   it('is empty when the backend counted nothing', () => {
-    expect(pendingTasks(quietDashboard)).toEqual([])
+    expect(pendingTasks(quietDashboard, NOW, true)).toEqual([])
   })
 
   it('puts the money to give back first, with a link to its day', () => {
@@ -213,7 +246,7 @@ describe('pendingTasks', () => {
       firstDoorToDoorRefundDate: '2026-12-15',
       exclusiveTripRefunds: 1,
     }
-    const [doorToDoor, trips] = pendingTasks({ ...busy, pending })
+    const [doorToDoor, trips] = pendingTasks({ ...busy, pending }, NOW, true)
     expect(doorToDoor.title).toBe('2 pagos para devolver')
     expect(doorToDoor.description).toContain('el primero del 15/12/2026')
     expect(doorToDoor.to).toBe('/admin/puerta-a-puerta?fecha=2026-12-15&estado=todos')
@@ -221,8 +254,49 @@ describe('pendingTasks', () => {
     expect(trips.to).toBe('/admin/exclusivos?estado=todos')
   })
 
+  it('reminds of the cancelled bookings paid online, with a link to the button that refunds', () => {
+    const pending = {
+      ...quietDashboard.pending,
+      doorToDoorCancelledPaid: 1,
+      firstDoorToDoorCancelledPaidDate: '2026-12-25',
+      exclusiveTripCancelledPaid: 2,
+    }
+    const [doorToDoor, trips, ...others] = pendingTasks({ ...quietDashboard, pending }, NOW, true)
+    expect(others).toEqual([])
+    expect(doorToDoor.title).toBe('1 reserva cancelada sin devolver el dinero')
+    expect(doorToDoor.description).toContain('la primera del 25/12/2026')
+    expect(doorToDoor.to).toBe('/admin/puerta-a-puerta?fecha=2026-12-25&estado=CANCELLED')
+    expect(trips.title).toBe('2 viajes exclusivos cancelados sin devolver el dinero')
+    expect(trips.to).toBe('/admin/exclusivos?estado=CANCELLED')
+  })
+
+  it('leaves out for an operator what only an administrator can solve', () => {
+    const pending = {
+      ...quietDashboard.pending,
+      doorToDoorRefunds: 1,
+      exclusiveTripRefunds: 1,
+      doorToDoorCancelledPaid: 1,
+      exclusiveTripCancelledPaid: 1,
+      paymentAccountToReconnect: true,
+      offeringsWithoutRate: [{ id: 1, name: 'Puerta a puerta' }],
+      parcelsToQuote: 1,
+    }
+    expect(pendingTasks({ ...quietDashboard, pending }, NOW, false).map(({ key }) => key)).toEqual([
+      'parcels-to-quote',
+    ])
+  })
+
+  it('leads to the settings when the account of Mercado Pago stopped working', () => {
+    const pending = { ...quietDashboard.pending, paymentAccountToReconnect: true }
+    const tasks = pendingTasks({ ...quietDashboard, pending }, NOW, true)
+    expect(tasks.map(({ key, to }) => [key, to])).toEqual([
+      ['payment-account', '/admin/configuracion/pagos'],
+    ])
+    expect(pendingTasks(quietDashboard, NOW, true)).toEqual([])
+  })
+
   it('uses singular and plural', () => {
-    const titles = pendingTasks(busy).map(({ title }) => title)
+    const titles = pendingTasks(busy, NOW, true).map(({ title }) => title)
     expect(titles).toContain('2 paquetes sin cotizar')
     expect(titles).toContain('1 paquete sin marcar como retirado')
     expect(titles).toContain('1 reserva con pago pendiente')

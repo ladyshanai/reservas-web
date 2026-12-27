@@ -1,18 +1,13 @@
 import { useCallback, useState } from 'react'
 import { BookingCalendar } from '../../../shared/booking/BookingCalendar'
 import type { DateRange } from '../../../shared/booking/calendar'
-import type { BookingSummary } from '../../../shared/booking/types'
 import { formatWeekdayDate } from '../../../shared/format/dates'
 import { Alert, Button, Modal, Spinner } from '../../../shared/ui'
 import { DayBooking } from '../../bookings'
-import {
-  catalogKeys,
-  getOfferingCalendar,
-  OfferingPicker,
-  OFFERING_CODES,
-  useOfferingsWithCode,
-} from '../../catalog'
+import { catalogKeys, getOfferingCalendar, OfferingPicker, OFFERING_CODES } from '../../catalog'
 import { useCreateManualBooking } from '../hooks/useAdmin'
+import { useBookableOfferings } from '../hooks/useAdminOfferings'
+import type { ManualBooking } from '../types'
 import { NewBookingResult } from './NewBookingResult'
 
 export interface NewBookingDialogProps {
@@ -48,15 +43,16 @@ function NewBooking({
   initialDate,
   onShowDay,
 }: Pick<NewBookingDialogProps, 'initialDate' | 'onShowDay'>) {
-  const offerings = useOfferingsWithCode(OFFERING_CODES.DOOR_TO_DOOR)
+  const offerings = useBookableOfferings(OFFERING_CODES.DOOR_TO_DOOR)
   const createBooking = useCreateManualBooking()
   const [chosenOfferingId, setChosenOfferingId] = useState<number | null>(null)
   const [date, setDate] = useState(initialDate)
-  const [created, setCreated] = useState<BookingSummary | null>(null)
+  const [created, setCreated] = useState<ManualBooking | null>(null)
 
   // With a single offering there is nothing to choose.
   const offeringId =
     chosenOfferingId ?? (offerings.data?.length === 1 ? offerings.data[0].id : null)
+  const rules = offerings.data?.find(({ id }) => id === offeringId)?.bookingRules
   const fetchDays = useCallback(
     (range: DateRange, signal: AbortSignal) => getOfferingCalendar(offeringId!, range, signal),
     [offeringId],
@@ -65,8 +61,8 @@ function NewBooking({
   if (created) {
     return (
       <NewBookingResult
-        booking={created}
-        onShowDay={() => onShowDay(created.date)}
+        created={created}
+        onShowDay={() => onShowDay(created.booking.date)}
         onAnother={() => setCreated(null)}
       />
     )
@@ -91,6 +87,7 @@ function NewBooking({
           key={offeringId}
           queryKey={catalogKeys.calendar(offeringId)}
           fetchDays={fetchDays}
+          daysAhead={rules?.windowDays}
           selectedDate={null}
           onSelect={setDate}
         />
@@ -109,9 +106,10 @@ function NewBooking({
             key={`${offeringId}-${date}`}
             offeringId={offeringId}
             date={date}
+            seatsPerBooking={rules?.maxSeats}
             bookedBy="COMPANY"
             createBooking={createBooking}
-            onBooked={({ booking }) => setCreated(booking)}
+            onBooked={setCreated}
           />
         </>
       )}

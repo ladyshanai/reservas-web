@@ -1,6 +1,5 @@
 export { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS } from './labels'
-export { useParcelBasePrices } from './hooks/useParcelBasePrices'
 export { NewParcelPage } from './pages/NewParcelPage'
 export { NEW_PARCEL_PATH } from './paths'
 export { MAX_PHOTOS_PER_PARCEL, photoError } from './photoRules'
-export type { Parcel } from './types'
+export type { CustomerParcel, Parcel } from './types'

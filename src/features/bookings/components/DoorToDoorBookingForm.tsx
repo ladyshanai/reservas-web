@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMemo } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
+import type { PaymentMethod } from '../../../shared/booking/paymentMethods'
 import type { ContactChannel, CreatedBooking } from '../../../shared/booking/types'
 import type { SendBooking } from '../../../shared/booking/useBookingRequest'
 import { applyFieldErrors } from '../../../shared/forms/applyFieldErrors'
@@ -15,58 +16,73 @@ import { formatMoney } from '../../../shared/format/money'
 import { Alert, Button, FormSection, TextField } from '../../../shared/ui'
 import { useCreateDoorToDoorBooking } from '../hooks/useBookingMutations'
 import type { NewDoorToDoorBooking } from '../types'
-import {
-  doorToDoorBookingSchema,
-  MAX_SEATS_PER_BOOKING,
-  type DoorToDoorBookingFormValues,
-} from '../schemas'
+import { doorToDoorBookingSchema, type DoorToDoorBookingFormValues } from '../schemas'
 import type { OfferingRate, Slot } from '../../catalog'
+import { CancellationTerms, useMessageChannels } from '../../company'
+import {
+  bookLabel,
+  methodToUse,
+  PaymentMethodField,
+  usePaymentMethods,
+  useRefreshPaymentMethods,
+} from '../../payments'
 
-export interface DoorToDoorBookingFormProps {
+/** T: what the backend answers; the panel gets more than a customer. */
+export interface DoorToDoorBookingFormProps<T extends CreatedBooking> {
   readonly slot: Slot
   /** Rate in force on the slot date; without it the backend rejects the booking. */
   readonly rate: OfferingRate | null
+  /** Most seats the company takes in one booking; undefined if it is not known (the API decides). */
+  readonly seatsPerBooking: number | undefined
   readonly bookedBy: BookedBy
   /** Sends the booking: the web and the panel use different endpoints. */
-  readonly createBooking: SendBooking<NewDoorToDoorBooking, CreatedBooking>
+  readonly createBooking: SendBooking<NewDoorToDoorBooking, T>
   /** Gets the new booking and where its code was sent. */
-  readonly onBooked: (created: CreatedBooking, codeSentBy: ContactChannel) => void
+  readonly onBooked: (created: T, codeSentBy: ContactChannel | null) => void
 }
+
+/** The company chooses nothing: it collects the bookings it makes as it can. */
+const NO_METHODS: readonly PaymentMethod[] = []
 
 const SERVER_FIELDS = [
   'seats',
   'originAddress',
   'destinationAddress',
   'flightCode',
+  'paymentMethod',
   ...CUSTOMER_SERVER_FIELDS,
 ] as const
 
-const TEXTS: Record<BookedBy, { trip: string; flight: string; submit: string; noPrice: string }> = {
+const TEXTS: Record<BookedBy, { trip: string; flight: string; noPrice: string }> = {
   CUSTOMER: {
     trip: 'Tu viaje',
     flight: 'Solo si vas o venís del aeropuerto, por ejemplo AR1234.',
-    submit: 'Reservar y pagar',
     noPrice:
       'Todavía no hay precio cargado para esta fecha. Probá con otra salida o consultá a la empresa.',
   },
   COMPANY: {
     trip: 'Viaje',
     flight: 'Solo si va o viene del aeropuerto, por ejemplo AR1234.',
-    submit: 'Crear reserva',
     noPrice: 'No hay precio cargado para esta fecha. Cargalo en Configuración, Tarifas.',
   },
 }
 
-export function DoorToDoorBookingForm({
+export function DoorToDoorBookingForm<T extends CreatedBooking>({
   slot,
   rate,
+  seatsPerBooking,
   bookedBy,
   createBooking,
   onBooked,
-}: DoorToDoorBookingFormProps) {
+}: DoorToDoorBookingFormProps<T>) {
+  const channels = useMessageChannels()
   const creation = useCreateDoorToDoorBooking(createBooking)
+  const offered = usePaymentMethods()
+  const refreshMethods = useRefreshPaymentMethods()
+  const methods = bookedBy === 'CUSTOMER' ? offered : NO_METHODS
   const texts = TEXTS[bookedBy]
-  const schema = useMemo(() => doorToDoorBookingSchema(slot.freeSeats), [slot.freeSeats])
+  const maxSeats = Math.min(slot.freeSeats, seatsPerBooking ?? slot.freeSeats)
+  const schema = useMemo(() => doorToDoorBookingSchema(maxSeats, methods), [maxSeats, methods])
   const {
     register,
     handleSubmit,
@@ -85,20 +101,24 @@ export function DoorToDoorBookingForm({
   })
 
   const seats = useWatch({ control, name: 'seats' })
-  const maxSeats = Math.min(slot.freeSeats, MAX_SEATS_PER_BOOKING)
+  const chosen = useWatch({ control, name: 'paymentMethod' })
   const total = rate && Number.isInteger(seats) && seats > 0 ? rate.amount * seats : null
 
-  const onSubmit = handleSubmit(({ flightCode, customer, ...values }) => {
+  const onSubmit = handleSubmit(({ flightCode, customer, paymentMethod, ...values }) => {
     creation.mutate(
       {
         slotId: slot.id,
         ...values,
         flightCode: flightCode || undefined,
-        customer: toNewCustomer(customer),
+        paymentMethod: methodToUse(methods, paymentMethod),
+        customer: toNewCustomer(customer, channels),
       },
       {
-        onSuccess: (created, request) => onBooked(created, request.customer.notifyBy),
-        onError: (error) => applyFieldErrors(error, SERVER_FIELDS, setError),
+        onSuccess: (created, request) => onBooked(created, request.customer.notifyBy ?? null),
+        onError: (error) => {
+          applyFieldErrors(error, SERVER_FIELDS, setError)
+          refreshMethods(error)
+        },
       },
     )
   })
@@ -142,15 +162,21 @@ export function DoorToDoorBookingForm({
         error={errors.flightCode?.message}
         {...register('flightCode')}
       />
-      <CustomerFields register={register} errors={errors} bookedBy={bookedBy} />
+      <CustomerFields register={register} errors={errors} bookedBy={bookedBy} channels={channels} />
+      <PaymentMethodField
+        methods={methods}
+        error={errors.paymentMethod?.message}
+        {...register('paymentMethod')}
+      />
       <p
         className="rounded-lg border border-line bg-canvas px-4 py-3 text-lg font-semibold text-ink"
         aria-live="polite"
       >
         Total: {total === null ? '—' : formatMoney(total, rate.currency)}
       </p>
+      {bookedBy === 'CUSTOMER' && <CancellationTerms date={slot.date} time={slot.departureTime} />}
       <Button type="submit" size="lg" fullWidth isLoading={creation.isPending}>
-        {texts.submit}
+        {bookedBy === 'CUSTOMER' ? bookLabel(methods, chosen) : 'Crear reserva'}
       </Button>
     </form>
   )

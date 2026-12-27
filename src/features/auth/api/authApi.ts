@@ -1,6 +1,6 @@
-import { ApiError, apiRequest } from '../../../shared/api'
+import { ApiError, apiRequest, publicPath } from '../../../shared/api'
 import { getCompanySlug } from '../../../shared/config/company'
-import type { CurrentUser, LoginCredentials, PasswordChange } from '../types'
+import type { CurrentUser, LinkOwner, LoginCredentials, PasswordChange } from '../types'
 
 export function login(credentials: LoginCredentials): Promise<CurrentUser> {
   return apiRequest<CurrentUser>('/sessions', {
@@ -16,6 +16,20 @@ export function logout(): Promise<void> {
 /** The backend also closes the sessions open on other devices. */
 export function changePassword(change: PasswordChange): Promise<void> {
   return apiRequest<void>('/users/me/password', { method: 'PUT', body: change })
+}
+
+/** Whose link it is. The key goes in the body: addresses end up in the logs of servers. */
+export function getLinkOwner(key: string, signal?: AbortSignal): Promise<LinkOwner> {
+  return apiRequest<LinkOwner>(publicPath('/account-links/lookups'), {
+    method: 'POST',
+    body: { key },
+    signal,
+  })
+}
+
+/** Uses the link up. The backend closes every open session of the account. */
+export function choosePassword(choice: { key: string; newPassword: string }): Promise<void> {
+  return apiRequest<void>(publicPath('/account-links/password'), { method: 'PUT', body: choice })
 }
 
 /** Returns null when there is no active session. */

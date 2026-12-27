@@ -2,14 +2,15 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Banknote } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../../../shared/booking/paymentMethods'
 import { formatMoney } from '../../../shared/format/money'
 import { Alert, Button, Modal, RadioGroupField } from '../../../shared/ui'
 import { useRecordPayment } from '../hooks/useAdmin'
 import { recordPaymentSchema, type RecordPaymentFormValues } from '../schemas'
 
 const METHOD_OPTIONS = [
-  { value: 'CASH', label: 'Efectivo' },
-  { value: 'TRANSFER', label: 'Transferencia' },
+  { value: 'CASH', label: PAYMENT_METHOD_LABELS.CASH },
+  { value: 'TRANSFER', label: PAYMENT_METHOD_LABELS.TRANSFER },
 ]
 
 export interface RecordPaymentButtonProps {
@@ -17,6 +18,8 @@ export interface RecordPaymentButtonProps {
   readonly customerName: string
   /** The whole price: there are no partial payments. */
   readonly amount: number
+  /** How the customer said they would pay; null if it is not known. */
+  readonly chosenMethod: PaymentMethod | null
 }
 
 /** "Registrar cobro" of a booking waiting for its payment; asks how it was paid before confirming it. */
@@ -47,6 +50,7 @@ export function RecordPaymentButton(props: RecordPaymentButtonProps) {
 function RecordPaymentForm({
   bookingId,
   amount,
+  chosenMethod,
   onDone,
 }: RecordPaymentButtonProps & { readonly onDone: () => void }) {
   const payment = useRecordPayment(bookingId)
@@ -54,7 +58,10 @@ function RecordPaymentForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<RecordPaymentFormValues>({ resolver: zodResolver(recordPaymentSchema) })
+  } = useForm<RecordPaymentFormValues>({
+    resolver: zodResolver(recordPaymentSchema),
+    defaultValues: { method: chosenMethod === 'ONLINE' ? undefined : (chosenMethod ?? undefined) },
+  })
 
   return (
     <form

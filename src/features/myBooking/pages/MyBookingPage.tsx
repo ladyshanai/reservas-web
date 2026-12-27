@@ -1,40 +1,75 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
-import { useLocation } from 'react-router'
-import { readAccess } from '../../../shared/booking/confirmation'
-import type { BookingAccess } from '../../../shared/booking/types'
-import { BackLink, Button, Card, CardHeader, PageContainer, PageHeader } from '../../../shared/ui'
+import { useLocation, useNavigate } from 'react-router'
+import { bookingCodeInHash, myBookingPath } from '../../../shared/booking/myBookingLink'
+import { MY_BOOKING_PATH } from '../../../shared/routing/paths'
+import {
+  Alert,
+  BackLink,
+  Button,
+  Card,
+  CardHeader,
+  PageContainer,
+  PageHeader,
+} from '../../../shared/ui'
+import { hasReceipt } from '../../receipts'
 import { BookingDetails } from '../components/BookingDetails'
+import { DeviceAccess } from '../components/DeviceAccess'
 import { LookupForm } from '../components/LookupForm'
-import { useMyBooking } from '../hooks/useMyBooking'
+import { MyReceipt } from '../components/MyReceipt'
+import { MyBookingsList } from '../components/MyBookingsList'
+import { PublicBookingCard } from '../components/PublicBookingCard'
+import { useBooking, useMyBookings } from '../hooks/useMyBooking'
 
-/** Look up a booking with its code and phone, and act on it (cancel, accept or reject a quote). */
+/**
+ * The bookings of this browser, or one of them (its code is in the hash of the URL). A booking this browser may not
+ * manage only shows its status, until its customer types an access code.
+ */
 export function MyBookingPage() {
-  const location = useLocation()
-  // Coming from the confirmation screen the booking opens right away.
-  const [access, setAccess] = useState<BookingAccess | null>(() => readAccess(location.state))
-  const found = useMyBooking(access)
+  const { hash } = useLocation()
+  const navigate = useNavigate()
+  const code = bookingCodeInHash(hash)
+  const found = useBooking(code)
+  const mine = useMyBookings()
+  const [justForgot, setJustForgot] = useState(false)
 
-  const lookUp = (next: BookingAccess) => {
-    // Same code and phone as the failed attempt: the query key does not change, so ask again.
-    if (access && access.code === next.code && access.phone === next.phone) {
-      void found.refetch()
-    }
-    setAccess(next)
+  const lookUp = (next: string) => {
+    setJustForgot(false)
+    // The same code that failed: the page does not change, so ask again.
+    if (next === code) void found.refetch()
+    else void navigate(myBookingPath(next))
   }
+  const showSearch = () => void navigate(MY_BOOKING_PATH)
 
-  if (access && found.data) {
-    // Actions use the code as the backend wrote it.
-    const current = { code: found.data.booking.code, phone: access.phone }
+  if (code && found.data) {
     return (
       <PageContainer>
         <PageHeader title="Mi reserva" before={<BackLink to="/">Volver al inicio</BackLink>} />
-        <BookingDetails found={found.data} access={current} />
-        <div>
-          <Button variant="secondary" icon={Search} onClick={() => setAccess(null)}>
-            Consultar otra reserva
-          </Button>
-        </div>
+        {found.data.access === 'FULL' ? (
+          <>
+            <BookingDetails found={found.data.booking} />
+            {hasReceipt(found.data.booking.booking.status) && (
+              <MyReceipt code={found.data.booking.booking.code} />
+            )}
+            <DeviceAccess
+              code={found.data.booking.booking.code}
+              onForgotten={() => {
+                setJustForgot(true)
+                showSearch()
+              }}
+              onAnother={showSearch}
+            />
+          </>
+        ) : (
+          <>
+            <PublicBookingCard key={code} booking={found.data.booking} />
+            <div>
+              <Button variant="secondary" icon={Search} onClick={showSearch}>
+                Ver otra reserva
+              </Button>
+            </div>
+          </>
+        )}
       </PageContainer>
     )
   }
@@ -44,12 +79,17 @@ export function MyBookingPage() {
       <PageHeader
         before={<BackLink to="/">Volver al inicio</BackLink>}
         title="Mi reserva"
-        description="Consultá, pagá o cancelá tu reserva con el código y el teléfono que dejaste."
+        description="Consultá, pagá o cancelá tu reserva."
       />
+      {justForgot && (
+        <Alert tone="success">Listo: esta reserva ya no se puede abrir en este dispositivo.</Alert>
+      )}
+      {mine.data && mine.data.length > 0 && <MyBookingsList bookings={mine.data} />}
       <Card padding="lg">
-        <CardHeader title="Buscar mi reserva" />
+        <CardHeader title="Buscar por código" />
         <LookupForm
-          initial={access}
+          key={code}
+          initialCode={code}
           onSubmit={lookUp}
           isLoading={found.isFetching}
           error={found.error}

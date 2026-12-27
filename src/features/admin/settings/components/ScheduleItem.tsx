@@ -5,7 +5,8 @@ import { DAY_LABELS } from '../../../../shared/format/weekdays'
 import { Alert, Badge, Button, ConfirmButton } from '../../../../shared/ui'
 import { AffectedBookingsList } from '../../components/AffectedBookingsList'
 import { useSetScheduleActive } from '../hooks/useSettings'
-import type { Schedule, ScheduleChange } from '../types'
+import type { ScheduleKind } from '../scheduleKind'
+import type { Route, Schedule, ScheduleChange } from '../types'
 import { ConfirmScheduleDialog } from './ConfirmScheduleDialog'
 import { EditScheduleForm } from './EditScheduleForm'
 
@@ -13,17 +14,23 @@ function timeOf(schedule: Schedule): string {
   return schedule.departureTime ? formatTime(schedule.departureTime) : 'Hora a acordar'
 }
 
-function capacityOf(schedule: Schedule): string {
+function capacityOf(schedule: Schedule): string | null {
   if (schedule.departureTime === null) {
     return schedule.capacity === null
       ? 'Sin límite de pasajeros'
       : `Hasta ${schedule.capacity} pasajeros`
   }
-  return `Cupo ${schedule.capacity}`
+  return schedule.capacity === null ? null : `Cupo ${schedule.capacity}`
+}
+
+export interface ScheduleItemProps {
+  readonly schedule: Schedule
+  readonly kind: ScheduleKind
+  readonly routes: readonly Route[]
 }
 
 /** One weekly schedule under its weekday: time, route and capacity, with its actions. */
-export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
+export function ScheduleItem({ schedule, kind, routes }: ScheduleItemProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [isDeactivating, setIsDeactivating] = useState(false)
   const [lastChange, setLastChange] = useState<ScheduleChange | null>(null)
@@ -129,6 +136,8 @@ export function ScheduleItem({ schedule }: { readonly schedule: Schedule }) {
         <div className="rounded-lg border border-line bg-canvas p-4">
           <EditScheduleForm
             schedule={schedule}
+            kind={kind}
+            routes={routes}
             onDone={(change) => {
               setLastChange(change)
               setIsEditing(false)

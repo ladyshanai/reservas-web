@@ -18,8 +18,15 @@ import type { Offering } from '../../../catalog'
 import { useCreateRate } from '../hooks/useSettings'
 import { amountLabelFor, rateOptionsFor } from '../rateOptions'
 import { rateSchema, type RateValues } from '../schemas'
+import type { Route } from '../types'
 
-export function NewRateForm({ offering }: { readonly offering: Offering }) {
+export interface NewRateFormProps {
+  readonly offering: Offering
+  /** The only route it is for; null for every route without its own price. */
+  readonly route: Route | null
+}
+
+export function NewRateForm({ offering, route }: NewRateFormProps) {
   const today = useToday()
   const create = useCreateRate(offering.id)
   const options = rateOptionsFor(offering)
@@ -36,7 +43,7 @@ export function NewRateForm({ offering }: { readonly offering: Offering }) {
 
   const onSubmit = handleSubmit(({ variant, amount, validFrom }) =>
     create.mutate(
-      { variant, amount: parseAmount(amount), validFrom },
+      { variant, routeId: route?.id, amount: parseAmount(amount), validFrom },
       {
         onSuccess: () => reset({ ...emptyValues, variant }),
         onError: (error) => applyFieldErrors(error, ['variant', 'amount', 'validFrom'], setError),
@@ -51,6 +58,12 @@ export function NewRateForm({ offering }: { readonly offering: Offering }) {
         description="Los precios no se editan: para corregir uno, cargá otro. Las reservas ya hechas mantienen el suyo."
       />
       <div className="flex flex-col gap-4">
+        {route && (
+          <p className="text-sm text-ink">
+            Vale solo para <span className="font-semibold">{route.name}</span>. Desde ese día deja
+            de usar el precio de todos los recorridos.
+          </p>
+        )}
         {create.isError && <Alert tone="error">{create.error.message}</Alert>}
         {options.length > 1 && (
           <SelectField

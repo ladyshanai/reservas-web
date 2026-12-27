@@ -1,24 +1,25 @@
 import { Banknote, CalendarDays, Camera, FileText, Route, User, Wallet } from 'lucide-react'
-import { QuoteDecision } from '../../../shared/booking/QuoteDecision'
-import type { BookingAccess, BookingSummary } from '../../../shared/booking/types'
 import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { Alert, Card, DetailList } from '../../../shared/ui'
-import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, type Parcel } from '../../parcels'
+import { PARCEL_SIZE_LABELS, PARCEL_TYPE_LABELS, type CustomerParcel } from '../../parcels'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
+import type { CustomerBooking } from '../types'
 import { BookingHeader } from './BookingHeader'
+import { CancelBooking } from './CancelBooking'
 import { PhotoUploader } from './PhotoUploader'
+import { QuoteDecision } from './QuoteDecision'
 
 export interface ParcelDetailsProps {
-  readonly booking: BookingSummary
-  readonly parcel: Parcel
-  readonly access: BookingAccess
+  readonly found: CustomerBooking
+  readonly parcel: CustomerParcel
 }
 
-export function ParcelDetails({ booking, parcel, access }: ParcelDetailsProps) {
-  const decide = useChangeBookingStatus(access)
+export function ParcelDetails({ found, parcel }: ParcelDetailsProps) {
+  const { booking } = found
+  const decide = useChangeBookingStatus(booking.code)
   const title = `${PARCEL_TYPE_LABELS[parcel.type]} de paquete (${PARCEL_SIZE_LABELS[parcel.size]})`
-  const photoCount = parcel.photoIds.length
+  const photoCount = parcel.photoCount
 
   return (
     <Card padding="lg">
@@ -61,16 +62,17 @@ export function ParcelDetails({ booking, parcel, access }: ParcelDetailsProps) {
         )}
 
         {parcel.status === 'REQUESTED' && (
-          <PhotoUploader access={access} currentCount={photoCount} />
+          <PhotoUploader code={booking.code} currentCount={photoCount} />
         )}
 
-        <QuoteDecision
-          status={parcel.status}
-          onDecide={(decision) => decide.mutate(decision)}
-          isPending={decide.isPending}
-          error={decide.error}
-          cancelLabel="Cancelar envío"
-          cancelQuestion="¿Seguro que querés cancelar este envío?"
+        {parcel.status === 'QUOTED' && (
+          <QuoteDecision onDecide={decide.mutate} isPending={decide.isPending} />
+        )}
+        <CancelBooking
+          found={found}
+          label="Cancelar envío"
+          question="¿Seguro que querés cancelar este envío?"
+          changeStatus={decide}
         />
       </article>
     </Card>

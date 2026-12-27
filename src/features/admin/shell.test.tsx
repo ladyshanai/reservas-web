@@ -52,10 +52,14 @@ describe('admin shell', () => {
     await user.click(within(nav).getByRole('link', { name: 'Paquetes' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/paquetes'))
-    expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      ),
     )
+    // The focus goes on to the page that was chosen.
+    expect(screen.getByRole('main')).toHaveFocus()
   })
 
   it('collapses the desktop menu, keeps the names of its links and remembers it', async () => {

@@ -13,7 +13,8 @@ export interface Parcel {
   readonly type: ParcelType
   readonly date: string
   readonly departureTime: string
-  readonly route: string
+  readonly routeId: number | null
+  readonly route: string | null
   readonly originAddress: string
   readonly destinationAddress: string
   readonly description: string
@@ -27,6 +28,11 @@ export interface Parcel {
   /** Set once the company quotes. */
   readonly quotedPrice: number | null
   readonly photoIds: readonly number[]
+}
+
+/** A parcel as its customer sees it: without the internal ids of the panel. */
+export type CustomerParcel = Omit<Parcel, 'id' | 'bookingId' | 'bookingCode' | 'photoIds'> & {
+  readonly photoCount: number
 }
 
 export interface NewParcel {

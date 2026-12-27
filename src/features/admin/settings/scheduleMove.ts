@@ -15,8 +15,10 @@ export interface ScheduleMove {
 export function scheduleMove(
   { departureTime, route }: Schedule,
   values: ScheduleValues,
+  /** Name of the route in values. */
+  newRoute: string | null,
 ): ScheduleMove | null {
   const from = departureName(departureTime, route)
-  const to = departureName(values.departureTime, values.route)
+  const to = departureName(values.departureTime, newRoute)
   return from === to ? null : { from, to }
 }

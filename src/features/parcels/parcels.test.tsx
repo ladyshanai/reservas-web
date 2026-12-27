@@ -20,6 +20,7 @@ const slot: Slot = {
   id: 10,
   date: '2026-12-14',
   departureTime: '03:00:00',
+  routeId: 1,
   route: 'Rojas a Capital',
   freeSeats: 4,
 }
@@ -77,8 +78,20 @@ describe('parcel request', () => {
       ),
       http.get(`${PUBLIC}/offerings/2/rates`, () =>
         HttpResponse.json([
-          { variant: 'SMALL', amount: 3000, currency: 'ARS', validFrom: '2026-12-01' },
-          { variant: 'MEDIUM', amount: 5000, currency: 'ARS', validFrom: '2026-12-01' },
+          {
+            variant: 'SMALL',
+            routeId: null,
+            amount: 3000,
+            currency: 'ARS',
+            validFrom: '2026-12-01',
+          },
+          {
+            variant: 'MEDIUM',
+            routeId: null,
+            amount: 5000,
+            currency: 'ARS',
+            validFrom: '2026-12-01',
+          },
         ]),
       ),
       csrfHandler,

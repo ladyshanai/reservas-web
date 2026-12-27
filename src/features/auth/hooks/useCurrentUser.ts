@@ -10,3 +10,8 @@ export function useCurrentUser() {
     staleTime: Infinity,
   })
 }
+
+/** Only decides what to show: the backend checks the role on every request. */
+export function useIsAdmin(): boolean {
+  return useCurrentUser().data?.role === 'ADMIN'
+}

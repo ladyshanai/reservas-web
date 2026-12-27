@@ -4,15 +4,18 @@ import { Link } from 'react-router'
 import { formatTime } from '../../../shared/format/dates'
 import { useNow } from '../../../shared/hooks/useNow'
 import { Badge, EmptyState } from '../../../shared/ui'
+import { OFFERING_CODES } from '../../catalog'
 import { OccupancyBar } from '../components/OccupancyBar'
 import { hasDeparted } from '../departures'
-import { departureLink, exclusiveTripsLink } from '../links'
+import { departureLink, exclusiveTripsLink, parcelsLink } from '../links'
 import type { DashboardDeparture, DashboardTrip } from './types'
 
 export interface TodayDeparturesProps {
   readonly date: string
   readonly departures: readonly DashboardDeparture[]
   readonly trips: readonly DashboardTrip[]
+  /** Where to look for the next ones when there are none today. */
+  readonly emptyHint: string
 }
 
 interface Row {
@@ -23,20 +26,24 @@ interface Row {
   readonly detail: ReactNode
 }
 
-/** Door-to-door departures and exclusive trips of today, by time. */
-export function TodayDepartures({ date, departures, trips }: TodayDeparturesProps) {
+/** Departures (of passengers and of parcels) and exclusive trips of today, by time. */
+export function TodayDepartures({ date, departures, trips, emptyHint }: TodayDeparturesProps) {
   const now = useNow()
   const rows: Row[] = [
-    ...departures.map(({ slot, offeringName }) => ({
+    ...departures.map(({ slot, offeringCode, offeringName }) => ({
       key: `slot-${slot.id}`,
       time: slot.departureTime,
       title: slot.route ?? offeringName,
-      to: departureLink(date, slot.id),
+      to:
+        offeringCode === OFFERING_CODES.PARCEL
+          ? parcelsLink(null, { from: date, to: date })
+          : departureLink(date, slot.id),
       detail:
         slot.status === 'CANCELLED' ? (
           <Badge tone="danger">Cancelada</Badge>
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {offeringCode === OFFERING_CODES.PARCEL && <Badge tone="brand">{offeringName}</Badge>}
             {hasDeparted(slot, now) && <Badge>Ya salió</Badge>}
             <OccupancyBar slot={slot} />
           </div>
@@ -60,12 +67,7 @@ export function TodayDepartures({ date, departures, trips }: TodayDeparturesProp
 
   if (rows.length === 0) {
     return (
-      <EmptyState
-        isCompact
-        icon={CalendarX}
-        title="Hoy no hay salidas."
-        description="Las próximas están en el calendario de Puerta a puerta."
-      />
+      <EmptyState isCompact icon={CalendarX} title="Hoy no hay salidas." description={emptyHint} />
     )
   }
   return (

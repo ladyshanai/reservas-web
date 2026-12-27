@@ -15,7 +15,7 @@ import {
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
 import type { Offering, OfferingRate } from '../catalog'
-import type { AvailableDay } from './types'
+import type { AvailableDay, TripRoute } from './types'
 
 const days: AvailableDay[] = [
   { date: '2026-12-15', maxPassengers: 4 },
@@ -31,8 +31,8 @@ const exclusive: Offering = {
 }
 
 const rates: OfferingRate[] = [
-  { variant: 'STANDARD', amount: 90000, currency: 'ARS', validFrom: '2026-12-01' },
-  { variant: 'STANDARD', amount: 100000, currency: 'ARS', validFrom: '2026-12-16' },
+  { variant: 'STANDARD', routeId: null, amount: 90000, currency: 'ARS', validFrom: '2026-12-01' },
+  { variant: 'STANDARD', routeId: null, amount: 100000, currency: 'ARS', validFrom: '2026-12-16' },
 ]
 
 /** Tuesday 15 and Thursday 17 are free; Saturday 19 already has a trip. */
@@ -45,8 +45,14 @@ const tripCalendar = http.get(`${PUBLIC}/exclusive-trips/calendar`, ({ request }
   )
 })
 
-function catalog(tripRates: OfferingRate[] = rates) {
+const capitalRoutes: TripRoute[] = [
+  { id: 21, name: 'Búsqueda en Capital' },
+  { id: 20, name: 'Ida a Capital' },
+]
+
+function catalog(tripRates: OfferingRate[] = rates, routes: TripRoute[] = capitalRoutes) {
   return [
+    http.get(`${PUBLIC}/exclusive-trips/routes`, () => HttpResponse.json(routes)),
     tripCalendar,
     http.get(`${PUBLIC}/exclusive-trips/available-days`, () => HttpResponse.json(days)),
     http.get(`${PUBLIC}/offerings`, () => HttpResponse.json([exclusive])),
@@ -124,6 +130,7 @@ describe('exclusive trip request', () => {
     await openDay(user, 'martes 15 de diciembre')
     expect(await screen.findByText(/Total: \$\s?90\.000 por el viaje/)).toBeInTheDocument()
     await fillTripForm(user)
+    await user.click(screen.getByRole('radio', { name: 'Ida a Capital' }))
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
     expect(await screen.findByLabelText('Código de reserva')).toHaveTextContent('33YM ZCEX')
@@ -133,11 +140,12 @@ describe('exclusive trip request', () => {
     ).toBeInTheDocument()
     expect(sentBody).toEqual({
       date: '2026-12-15',
-      direction: 'OUTBOUND',
+      routeId: 20,
       requestedTime: '08:30',
       passengers: 2,
       originAddress: 'San Martín 123',
       destinationAddress: 'Ezeiza',
+      paymentMethod: 'ONLINE',
       customer: SENT_CUSTOMER,
     })
   })
@@ -166,6 +174,7 @@ describe('exclusive trip request', () => {
     await openDay(user, 'martes 15 de diciembre')
     await screen.findByLabelText('Horario deseado')
     await fillTripForm(user)
+    await user.click(screen.getByRole('radio', { name: 'Ida a Capital' }))
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
     expect(await screen.findByLabelText('Código de reserva')).toHaveTextContent('33YM ZCEX')
@@ -179,6 +188,44 @@ describe('exclusive trip request', () => {
     await openDay(user, 'jueves 17 de diciembre')
 
     expect(await screen.findByText(/Total: \$\s?100\.000 por el viaje/)).toBeInTheDocument()
+  })
+
+  it('shows the lowest price until the route is chosen, and asks for it', async () => {
+    server.use(...catalog([...rates, { ...rates[0], routeId: 21, amount: 70000 }]))
+    const user = userEvent.setup()
+    renderApp('/viaje-exclusivo')
+
+    await openDay(user, 'martes 15 de diciembre')
+    expect(screen.getByText(/^Desde \$\s?70\.000 por el viaje/)).toBeInTheDocument()
+    await fillTripForm(user)
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
+    expect(await screen.findByText('Elegí el recorrido')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: 'Ida a Capital' }))
+    expect(screen.getByText(/^Total: \$\s?90\.000 por el viaje/)).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Búsqueda en Capital' }))
+    expect(screen.getByText(/^Total: \$\s?70\.000 por el viaje/)).toBeInTheDocument()
+  })
+
+  it('only asks for the addresses when the company has no routes to choose', async () => {
+    let sentBody: unknown
+    server.use(
+      http.post(`${PUBLIC}/exclusive-trips`, async ({ request }) => {
+        sentBody = await request.json()
+        return HttpResponse.json(created('EXCLUSIVE_TRIP'), { status: 201 })
+      }),
+      ...catalog(rates, []),
+    )
+    const user = userEvent.setup()
+    renderApp('/viaje-exclusivo')
+
+    await openDay(user, 'martes 15 de diciembre')
+    expect(screen.queryByRole('group', { name: 'Recorrido' })).not.toBeInTheDocument()
+    await fillTripForm(user)
+    await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
+
+    await screen.findByLabelText('Código de reserva')
+    expect(sentBody).not.toHaveProperty('routeId')
   })
 
   it('cannot be booked on a day without a price', async () => {
@@ -219,6 +266,7 @@ describe('exclusive trip request', () => {
 
     await openDay(user, 'martes 15 de diciembre')
     await fillTripForm(user)
+    await user.click(screen.getByRole('radio', { name: 'Ida a Capital' }))
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(

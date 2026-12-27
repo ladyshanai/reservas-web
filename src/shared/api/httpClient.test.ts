@@ -73,6 +73,32 @@ describe('apiRequest', () => {
     expect(new Headers(requestAt(1).init.headers).get('X-XSRF-TOKEN')).toBe('fresh-token')
   })
 
+  it('sends it again, once, when another answer changed the CSRF cookie meanwhile', async () => {
+    setCsrfCookie('old-token')
+    const refuseWithNewCookie = async () => {
+      setCsrfCookie(`token-${fetchMock.mock.calls.length}`)
+      return jsonResponse({}, 403)
+    }
+    fetchMock
+      .mockImplementationOnce(refuseWithNewCookie)
+      .mockResolvedValueOnce(jsonResponse({ id: 7 }, 201))
+      .mockImplementation(refuseWithNewCookie)
+
+    await expect(apiRequest('/bookings', { method: 'POST' })).resolves.toEqual({ id: 7 })
+    expect(new Headers(requestAt(1).init.headers).get('X-XSRF-TOKEN')).toBe('token-1')
+
+    await expect(apiRequest('/bookings', { method: 'POST' })).rejects.toMatchObject({ status: 403 })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not repeat a request that was refused for another reason', async () => {
+    setCsrfCookie('token-123')
+    fetchMock.mockResolvedValueOnce(jsonResponse({}, 403))
+
+    await expect(apiRequest('/bookings', { method: 'POST' })).rejects.toMatchObject({ status: 403 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('lets the browser set the multipart Content-Type for FormData', async () => {
     setCsrfCookie('token-123')
     fetchMock.mockResolvedValueOnce(jsonResponse({ id: 3 }, 201))
