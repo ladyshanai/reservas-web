@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { MY_BOOKING_KEY } from '../../../shared/booking/myBookingKey'
 import { leaveSite } from '../../../shared/routing/leaveSite'
 import { useSingleMutation } from '../../../shared/hooks/useSingleMutation'
 import { confirmPayment, startCheckout } from '../api/paymentsApi'
@@ -26,11 +27,12 @@ export function useStartCheckout(code: string) {
   })
 }
 
-/** Asks the backend to check the payment; a confirmed booking changes what "Mi reserva" shows. */
+/** Asks the backend to check the payment; its answer changes what "Mis reservas" shows. */
 export function useConfirmPayment() {
   const queryClient = useQueryClient()
   return useSingleMutation({
     mutationFn: (code: string) => confirmPayment(code),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-booking'] }),
+    // Also when there was no payment: checking it may have changed the booking.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: MY_BOOKING_KEY }),
   })
 }

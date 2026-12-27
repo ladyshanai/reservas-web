@@ -13,7 +13,7 @@ import {
 } from '../../../test/handlers'
 import { renderApp } from '../../../test/renderApp'
 import { server } from '../../../test/server'
-import type { CompanyProfile } from './types'
+import type { CompanyHome, CompanyProfile } from './types'
 
 const saved: CompanyProfile = {
   name: company.name,
@@ -23,10 +23,13 @@ const saved: CompanyProfile = {
 }
 const LOGO_URL = `${API}/public/companies/test-company/logo?v=abc`
 
+const NO_HOME: CompanyHome = { tagline: null, terms: null }
+
 const asAdmin = [
   loggedInAs(admin),
   csrfHandler,
   http.get(`${API}/admin/offerings`, () => HttpResponse.json(adminOfferings())),
+  http.get(`${API}/admin/company/home`, () => HttpResponse.json(NO_HOME)),
   http.get(`${API}/admin/company/contact`, () =>
     HttpResponse.json({ whatsapp: null, email: null }),
   ),
@@ -151,6 +154,65 @@ describe('company brand', () => {
 
     expect(await screen.findByLabelText('Nombre de la empresa')).toBeInTheDocument()
     expect(await screen.findByLabelText('WhatsApp')).toBeInTheDocument()
+  })
+})
+
+describe('home page of the website', () => {
+  async function openHome(home: CompanyHome = NO_HOME) {
+    let current = home
+    const sent: unknown[] = []
+    const save = (changes: Partial<CompanyHome>) => {
+      current = { ...current, ...changes }
+      return HttpResponse.json(current)
+    }
+    server.use(
+      http.get(`${API}/admin/company/home`, () => HttpResponse.json(current)),
+      http.put(`${API}/admin/company/home`, async ({ request }) => {
+        const body = (await request.json()) as { tagline: string; terms: string }
+        sent.push(body)
+        return save({ tagline: body.tagline || null, terms: body.terms || null })
+      }),
+    )
+    const { user } = await openCompany()
+    // openCompany adds its own handlers in front, the empty home among them.
+    server.use(http.get(`${API}/admin/company/home`, () => HttpResponse.json(current)))
+    const tagline = await screen.findByLabelText('Frase de la empresa')
+    return { user, sent, tagline }
+  }
+
+  it('saves the phrase and the conditions', async () => {
+    const { user, sent, tagline } = await openHome()
+    expect(tagline).toHaveValue('')
+
+    await user.type(tagline, '  Viajá tranquilo ')
+    await user.type(screen.getByLabelText('Condiciones'), 'Una valija.{Enter}Mascotas, no.')
+    await user.dblClick(screen.getByRole('button', { name: 'Guardar textos' }))
+
+    expect(await screen.findByText('Textos guardados')).toBeInTheDocument()
+    expect(sent).toEqual([{ tagline: 'Viajá tranquilo', terms: 'Una valija.\nMascotas, no.' }])
+    expect(tagline).toHaveValue('Viajá tranquilo')
+  })
+
+  it('shows under its field what the server rejects', async () => {
+    const { user, tagline } = await openHome()
+    server.use(
+      http.put(`${API}/admin/company/home`, () =>
+        HttpResponse.json(
+          {
+            status: 400,
+            detail: 'Revisá los datos.',
+            errors: { tagline: 'Usá hasta 80 caracteres' },
+          },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        ),
+      ),
+    )
+
+    await user.type(tagline, 'Hola')
+    await user.click(screen.getByRole('button', { name: 'Guardar textos' }))
+
+    expect(await screen.findByText('Usá hasta 80 caracteres')).toBeInTheDocument()
+    expect(tagline).toHaveAccessibleDescription(/Usá hasta 80 caracteres/)
   })
 })
 

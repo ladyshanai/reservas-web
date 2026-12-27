@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { customerSchema } from '../../shared/forms/customer'
+import { customerSchema, EMPTY_CUSTOMER } from '../../shared/forms/customer'
 import type { PaymentMethod } from '../../shared/booking/paymentMethods'
 import { optionalFlightCode, requiredText } from '../../shared/forms/fieldRules'
 import { paymentMethodRule } from '../payments'
@@ -27,3 +27,11 @@ export function doorToDoorBookingSchema(maxSeats: number, methods: readonly Paym
 }
 
 export type DoorToDoorBookingFormValues = z.input<ReturnType<typeof doorToDoorBookingSchema>>
+
+export const EMPTY_BOOKING: DoorToDoorBookingFormValues = {
+  seats: 1,
+  originAddress: '',
+  destinationAddress: '',
+  flightCode: '',
+  customer: EMPTY_CUSTOMER,
+}

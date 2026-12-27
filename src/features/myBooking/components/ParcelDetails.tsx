@@ -7,6 +7,7 @@ import { useChangeBookingStatus } from '../hooks/useMyBooking'
 import type { CustomerBooking } from '../types'
 import { BookingHeader } from './BookingHeader'
 import { CancelBooking } from './CancelBooking'
+import { ParcelProgress } from './ParcelProgress'
 import { PhotoUploader } from './PhotoUploader'
 import { QuoteDecision } from './QuoteDecision'
 
@@ -25,6 +26,13 @@ export function ParcelDetails({ found, parcel }: ParcelDetailsProps) {
     <Card padding="lg">
       <article aria-label={title} className="flex flex-col gap-4">
         <BookingHeader title={title} booking={booking} />
+        {parcel.status === 'QUOTED' && parcel.quotedPrice !== null && (
+          <QuoteDecision
+            price={parcel.quotedPrice}
+            onDecide={decide.mutate}
+            isPending={decide.isPending}
+          />
+        )}
         <DetailList
           items={[
             {
@@ -45,11 +53,12 @@ export function ParcelDetails({ found, parcel }: ParcelDetailsProps) {
                 label: 'Sobre',
                 value: `Sobre con dinero: ${formatMoney(parcel.declaredAmount)}`,
               },
-            parcel.quotedPrice !== null && {
-              icon: Wallet,
-              label: 'Precio',
-              value: `Precio: ${formatMoney(parcel.quotedPrice)}`,
-            },
+            parcel.quotedPrice !== null &&
+              parcel.status !== 'QUOTED' && {
+                icon: Wallet,
+                label: 'Precio',
+                value: `Precio: ${formatMoney(parcel.quotedPrice)}`,
+              },
             photoCount > 0 && {
               icon: Camera,
               label: 'Fotos',
@@ -65,9 +74,7 @@ export function ParcelDetails({ found, parcel }: ParcelDetailsProps) {
           <PhotoUploader code={booking.code} currentCount={photoCount} />
         )}
 
-        {parcel.status === 'QUOTED' && (
-          <QuoteDecision onDecide={decide.mutate} isPending={decide.isPending} />
-        )}
+        <ParcelProgress status={parcel.status} />
         <CancelBooking
           found={found}
           label="Cancelar envío"

@@ -1,10 +1,11 @@
 import { Alert, Spinner } from '../../../../shared/ui'
 import { useCompanyProfile } from '../hooks/useSettings'
 import { ContactCard } from './ContactCard'
+import { HomeCard } from './HomeCard'
 import { LogoCard } from './LogoCard'
 import { ProfileCard } from './ProfileCard'
 
-/** "Empresa": how the company looks and how customers reach it. */
+/** "Empresa": how the company looks, what its website says and how customers reach it. */
 export function CompanyTab() {
   const profile = useCompanyProfile()
   return (
@@ -17,6 +18,7 @@ export function CompanyTab() {
           <LogoCard profile={profile.data} />
         </>
       )}
+      <HomeCard />
       <ContactCard />
     </div>
   )

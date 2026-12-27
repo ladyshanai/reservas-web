@@ -6,7 +6,7 @@ import type { PublicCompany } from '../types'
 export const DEFAULT_TITLE = 'Reservas'
 
 /** Only https or same-origin images: never javascript:, data: or plain http. */
-export function safeLogoUrl(url: string | null | undefined): string | null {
+export function safeImageUrl(url: string | null | undefined): string | null {
   if (!url) return null
   if (url.startsWith('/') && !url.startsWith('//')) return url
   return url.startsWith('https://') ? url : null
@@ -14,7 +14,7 @@ export function safeLogoUrl(url: string | null | undefined): string | null {
 
 /** Tab icon: the company's logo, or its initials in its colors. Null keeps the app icon. */
 function companyIconUrl(company: PublicCompany): string | null {
-  const logoUrl = safeLogoUrl(company.logoUrl)
+  const logoUrl = safeImageUrl(company.logoUrl)
   if (logoUrl) return logoUrl
   const initials = companyInitials(company.name)
   if (!initials) return null

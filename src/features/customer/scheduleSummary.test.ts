@@ -1,27 +1,36 @@
 import { describe, expect, it } from 'vitest'
-import { summarizeSchedules } from './scheduleSummary'
+import type { DayOfWeek } from '../../shared/format/weekdays'
+import { company } from '../../test/handlers'
+import type { PublicOffering } from '../company'
+import { serviceDays, weekdaysText } from './scheduleSummary'
 
-describe('summarizeSchedules', () => {
-  it('groups days that share time and route', () => {
-    expect(
-      summarizeSchedules([
-        { dayOfWeek: 1, departureTime: '03:00:00', route: 'Rojas a Capital' },
-        { dayOfWeek: 1, departureTime: '16:00:00', route: 'Capital a Rojas' },
-        { dayOfWeek: 5, departureTime: '03:00:00', route: 'Rojas a Capital' },
-      ]),
-    ).toEqual([
-      { detail: '03:00 · Rojas a Capital', days: 'lunes y viernes' },
-      { detail: '16:00 · Capital a Rojas', days: 'lunes' },
-    ])
+const on = (...days: DayOfWeek[]) => weekdaysText(days.map((dayOfWeek) => ({ dayOfWeek })))
+
+describe('weekdaysText', () => {
+  it('names each day once, in order, however many departures it has', () => {
+    expect(on(5, 1, 1, 5)).toBe('lunes y viernes')
+    expect(on(2)).toBe('martes')
   })
 
-  it('says the time is agreed when there is none', () => {
-    expect(
-      summarizeSchedules([
-        { dayOfWeek: 2, departureTime: null, route: null },
-        { dayOfWeek: 4, departureTime: null, route: null },
-        { dayOfWeek: 6, departureTime: null, route: null },
-      ]),
-    ).toEqual([{ detail: 'Horario a convenir', days: 'martes, jueves y sábado' }])
+  it('shortens three or more days in a row', () => {
+    expect(on(1, 2, 3, 4, 5)).toBe('lunes a viernes')
+    expect(on(5, 6)).toBe('viernes y sábado')
+    expect(on(1, 2, 3, 5)).toBe('lunes, martes, miércoles y viernes')
+  })
+})
+
+describe('serviceDays', () => {
+  const offerings = company.offerings as unknown as readonly PublicOffering[]
+  const [parcel, doorToDoor, exclusive] = offerings
+
+  it('takes the days of the service it travels with', () => {
+    expect(serviceDays(doorToDoor, offerings)).toBe('lunes, miércoles y viernes')
+    expect(serviceDays(parcel, offerings)).toBe('lunes, miércoles y viernes')
+    expect(serviceDays(exclusive, offerings)).toBe('martes y domingo')
+  })
+
+  it('says nothing when the days are not known', () => {
+    expect(serviceDays(parcel, [parcel])).toBeNull()
+    expect(serviceDays({ ...exclusive, schedules: [] }, offerings)).toBeNull()
   })
 })

@@ -85,9 +85,11 @@ function NewBooking({
       {offeringId !== null && date === null && (
         <BookingCalendar
           key={offeringId}
-          queryKey={catalogKeys.calendar(offeringId)}
-          fetchDays={fetchDays}
-          daysAhead={rules?.windowDays}
+          source={{
+            queryKey: catalogKeys.calendar(offeringId),
+            fetchDays,
+            daysAhead: rules?.windowDays,
+          }}
           selectedDate={null}
           onSelect={setDate}
         />
@@ -107,7 +109,6 @@ function NewBooking({
             offeringId={offeringId}
             date={date}
             seatsPerBooking={rules?.maxSeats}
-            bookedBy="COMPANY"
             createBooking={createBooking}
             onBooked={setCreated}
           />

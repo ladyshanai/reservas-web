@@ -8,7 +8,8 @@ const MAX_DAYS_AHEAD = 90
 export interface CalendarDay {
   /** "YYYY-MM-DD" */
   readonly date: string
-  readonly status: 'AVAILABLE' | 'FULL'
+  /** CLOSED: the company does not work that day (it never says why). */
+  readonly status: 'AVAILABLE' | 'FULL' | 'CLOSED'
 }
 
 /** A type (not an interface) so it fits URLSearchParams as is. */
@@ -23,15 +24,30 @@ export function monthRange(monthStart: string): DateRange {
   return { from: days[0], to: days[days.length - 1] }
 }
 
+/** Every day that can be booked: short enough to ask for it at once. */
+export function bookingRange(today: string, daysAhead = MAX_DAYS_AHEAD): DateRange {
+  const days = Math.min(daysAhead, MAX_DAYS_AHEAD)
+  return { from: today, to: toIsoDate(addDays(parseIsoDate(today), days)) }
+}
+
+/** The first day with room, or null if there is none. The backend sends the days in order. */
+export function nextAvailableDay(days: readonly CalendarDay[]): string | null {
+  return days.find(({ status }) => status === 'AVAILABLE')?.date ?? null
+}
+
 /** Months a customer can browse: from today's month to the month of the last bookable day. */
 export function bookingMonths(
   today: string,
   daysAhead = MAX_DAYS_AHEAD,
 ): { readonly first: string; readonly last: string } {
-  return {
-    first: startOfMonth(today),
-    last: startOfMonth(toIsoDate(addDays(parseIsoDate(today), daysAhead))),
-  }
+  const { from, to } = bookingRange(today, daysAhead)
+  return { first: startOfMonth(from), last: startOfMonth(to) }
+}
+
+const DAY_STATUS: Record<CalendarDay['status'], DayStatus> = {
+  AVAILABLE: 'available',
+  FULL: 'full',
+  CLOSED: 'closed',
 }
 
 /** Status of each day for the calendar: past days, and days the backend did not send (no service). */
@@ -43,8 +59,6 @@ export function dayStatusFrom(
   return (isoDate) => {
     if (isoDate < today) return 'past'
     const status = byDate.get(isoDate)
-    if (status === 'AVAILABLE') return 'available'
-    if (status === 'FULL') return 'full'
-    return 'unavailable'
+    return status ? DAY_STATUS[status] : 'unavailable'
   }
 }

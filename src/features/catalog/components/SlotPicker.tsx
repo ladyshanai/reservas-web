@@ -64,7 +64,7 @@ export function SlotPicker<T extends Departure>({
                         <span>{departureName(slot)}</span>
                       </span>
                       {renderDetails && (
-                        // The muted gray lacks contrast on the tinted background of the chosen one.
+                        // The chosen one is tinted with the color of the company: dark text there, whatever it is.
                         <span
                           className={classNames(
                             'text-sm',

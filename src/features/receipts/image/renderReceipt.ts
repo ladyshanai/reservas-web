@@ -32,7 +32,7 @@ function readColors() {
     onAccent: token('on-accent', '#0f172a'),
     surface: token('surface', '#ffffff'),
     ink: token('ink', '#0f172a'),
-    inkMuted: token('ink-muted', '#64748b'),
+    inkMuted: token('ink-muted', '#475569'),
     line: token('line', '#e2e8f0'),
     successSoft: token('success-soft', '#ecfdf5'),
     successInk: token('success-ink', '#047857'),

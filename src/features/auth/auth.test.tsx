@@ -146,9 +146,9 @@ describe('authentication', () => {
     renderApp('/')
 
     expect(
-      await screen.findByRole('heading', { name: 'Bienvenido a CS viajes y comisiones' }),
+      await screen.findByRole('heading', { name: '¿Qué necesitás hacer?' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Mi reserva' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Mis reservas' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Usuario/ })).not.toBeInTheDocument()
     expect(askedForSession).toBe(false)
   })
@@ -276,7 +276,7 @@ describe('authentication', () => {
     const { router } = renderApp('/admin')
 
     const userButton = await screen.findByRole('button', { name: 'Usuario: Carlos' })
-    expect(screen.queryByRole('link', { name: 'Mi reserva' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Mis reservas' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
 
     await user.click(userButton)

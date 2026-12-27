@@ -1,30 +1,26 @@
-import type { PublicSchedule } from '../company'
-import { formatTime } from '../../shared/format/dates'
-import { DAY_LABELS } from '../../shared/format/weekdays'
-
-export interface ScheduleLine {
-  /** "lunes, miércoles y viernes" */
-  readonly days: string
-  /** "03:00 · Rojas a Capital", or "Horario a convenir" */
-  readonly detail: string
-}
+import type { PublicOffering, PublicSchedule } from '../company'
+import { DAY_LABELS, type DayOfWeek } from '../../shared/format/weekdays'
 
 const DAY_LIST = new Intl.ListFormat('es', { style: 'long', type: 'conjunction' })
 
 /**
- * Groups the weekly schedule by time and route: "lunes, miércoles y viernes · 03:00 · Rojas a
- * Capital". Expects the schedules sorted by day and time, as the backend sends them.
+ * Days of the week a service usually runs. One that travels in the departures of another (parcels)
+ * has the days of that one. Null when they are not known.
  */
-export function summarizeSchedules(schedules: readonly PublicSchedule[]): ScheduleLine[] {
-  const groups = new Map<string, { detail: string; days: string[] }>()
-  for (const { dayOfWeek, departureTime, route } of schedules) {
-    const time = departureTime ? formatTime(departureTime) : 'Horario a convenir'
-    const detail = route ? `${time} · ${route}` : time
-    const group = groups.get(detail) ?? { detail, days: [] }
-    group.days.push(DAY_LABELS[dayOfWeek].toLowerCase())
-    groups.set(detail, group)
-  }
-  return [...groups.values()]
-    .sort((a, b) => a.detail.localeCompare(b.detail))
-    .map(({ detail, days }) => ({ detail, days: DAY_LIST.format(days) }))
+export function serviceDays(
+  { schedules, travelsWith }: PublicOffering,
+  offerings: readonly PublicOffering[],
+): string | null {
+  const own = travelsWith
+    ? offerings.find(({ name }) => name === travelsWith)?.schedules
+    : schedules
+  return own?.length ? weekdaysText(own) : null
+}
+
+/** "lunes, miércoles y viernes", or from three in a row, which is shorter, "lunes a viernes". */
+export function weekdaysText(schedules: readonly Pick<PublicSchedule, 'dayOfWeek'>[]): string {
+  const days: DayOfWeek[] = [...new Set(schedules.map(({ dayOfWeek }) => dayOfWeek))].sort()
+  const names = days.map((day) => DAY_LABELS[day].toLowerCase())
+  const areInARow = days.every((day, index) => index === 0 || day === days[index - 1] + 1)
+  return areInARow && days.length > 2 ? `${names[0]} a ${names.at(-1)}` : DAY_LIST.format(names)
 }

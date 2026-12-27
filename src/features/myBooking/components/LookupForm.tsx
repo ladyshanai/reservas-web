@@ -38,7 +38,7 @@ export function LookupForm({ initialCode, onSubmit, isLoading, error }: LookupFo
         error={errors.code?.message}
         {...register('code')}
       />
-      <Button type="submit" size="lg" fullWidth icon={Search} isLoading={isLoading}>
+      <Button type="submit" variant="secondary" fullWidth icon={Search} isLoading={isLoading}>
         Buscar reserva
       </Button>
     </form>

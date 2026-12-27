@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { expect, vi } from 'vitest'
 import type { CalendarDay } from '../shared/booking/calendar'
@@ -34,7 +34,10 @@ export function bookingSummary(overrides: Partial<BookingSummary> = {}): Booking
 /** A fixed-price booking just made: it waits for its payment. */
 export const PENDING_PAYMENT: Partial<BookingSummary> = {
   status: 'PENDING_PAYMENT',
-  paymentDueAt: '2026-12-12T23:30:00Z',
+  /** Always ahead: once it is over, the pages stop offering to pay. */
+  get paymentDueAt() {
+    return new Date(Date.now() + 3 * 60 * 60_000).toISOString()
+  },
 }
 
 /** What the backend adds to a booking of a company that only collects online. */
@@ -146,13 +149,15 @@ export function calendarDays(available: string[], full: string[] = []): Calendar
   ].sort((a, b) => a.date.localeCompare(b.date))
 }
 
-/**
- * Taps a green day of the calendar (e.g. "lunes 14 de diciembre") and returns the modal it opens,
- * once its content has loaded.
- */
-export async function openDay(user: UserEvent, day: string) {
+/** Taps a day with room, e.g. "lunes 14 de diciembre". */
+export async function chooseDay(user: UserEvent, day: string) {
   await user.click(await screen.findByRole('button', { name: `${day}, disponible` }))
-  const dialog = await screen.findByRole('dialog')
-  await waitFor(() => expect(within(dialog).queryByText(/^Cargando/)).not.toBeInTheDocument())
-  return dialog
+}
+
+/** Goes to the next step of a booking, which is the one with that title. */
+export async function nextStep(user: UserEvent, title: string) {
+  await user.click(screen.getByRole('button', { name: 'Continuar' }))
+  const heading = await screen.findByRole('heading', { level: 1, name: title })
+  // As a new page would: whoever cannot see the change lands on its title.
+  await waitFor(() => expect(heading).toHaveFocus())
 }

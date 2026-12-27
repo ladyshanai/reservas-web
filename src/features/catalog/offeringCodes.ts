@@ -9,11 +9,11 @@ export const OFFERING_CODES = {
 export const STANDARD_VARIANT = 'STANDARD'
 
 const PRICE_UNITS: Readonly<Record<string, string>> = {
-  [OFFERING_CODES.DOOR_TO_DOOR]: 'por lugar',
-  [OFFERING_CODES.EXCLUSIVE]: 'por viaje',
+  [OFFERING_CODES.DOOR_TO_DOOR]: 'por persona',
+  [OFFERING_CODES.EXCLUSIVE]: 'por vehículo',
 }
 
-/** What a fixed price is charged for ("por lugar", "por viaje"), or null when it does not apply. */
+/** What a fixed price is charged for ("por persona", "por vehículo"), or null when it does not apply. */
 export function priceUnit(offeringCode: string): string | null {
   return PRICE_UNITS[offeringCode] ?? null
 }

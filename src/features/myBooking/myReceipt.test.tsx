@@ -111,7 +111,7 @@ describe('what a receipt takes from each service', () => {
   })
 })
 
-describe('the receipt in Mi reserva', () => {
+describe('the receipt in Mis reservas', () => {
   it('shows it and offers to download it, send it by WhatsApp and copy the data', async () => {
     server.use(opens(() => paid))
     const { user, dialog } = await openReceipt()
@@ -119,7 +119,7 @@ describe('the receipt in Mi reserva', () => {
     expect(await within(dialog).findByRole('img')).toHaveAccessibleName(
       /33YM ZCEX de CS viajes y comisiones.*Pago: Pagado/,
     )
-    const download = within(dialog).getByRole('link', { name: 'Descargar imagen' })
+    const download = within(dialog).getByRole('link', { name: 'Guardar comprobante' })
     expect(download).toHaveAttribute('download', 'Reserva-CS-33YMZCEX.png')
     expect(download).toHaveAttribute('href', 'blob:receipt')
 
@@ -169,7 +169,7 @@ describe('the receipt in Mi reserva', () => {
     await user.click(button)
 
     await waitFor(() => expect(screen.getByText('Cancelada')).toBeInTheDocument())
-    expect(screen.queryByRole('link', { name: 'Descargar imagen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Guardar comprobante' })).not.toBeInTheDocument()
     expect(renderReceipt).not.toHaveBeenCalled()
   })
 

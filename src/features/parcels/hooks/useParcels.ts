@@ -4,14 +4,16 @@ import { createParcel, getParcelSlots } from '../api/parcelsApi'
 
 export const parcelKeys = {
   all: ['parcels'] as const,
-  slots: (from: string, to: string) => ['parcels', 'slots', from, to] as const,
+  slots: (date: string | null) => ['parcels', 'slots', date] as const,
   calendar: ['parcels', 'calendar'] as const,
 }
 
-export function useParcelSlots(from: string, to: string) {
+/** Departures of a day; nothing until there is one. */
+export function useParcelSlots(date: string | null) {
   return useQuery({
-    queryKey: parcelKeys.slots(from, to),
-    queryFn: ({ signal }) => getParcelSlots({ from, to }, signal),
+    queryKey: parcelKeys.slots(date),
+    queryFn: ({ signal }) => getParcelSlots(date!, signal),
+    enabled: date !== null,
   })
 }
 

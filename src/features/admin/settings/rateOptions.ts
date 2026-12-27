@@ -18,7 +18,7 @@ export function rateOptionsFor(offering: Offering): readonly RateOption[] {
   return offering.code === OFFERING_CODES.PARCEL ? PARCEL_SIZES : SINGLE_PRICE
 }
 
-/** "Precio por lugar", "Precio por viaje" or, for quoted services, "Precio base". */
+/** "Precio por persona", "Precio por vehículo" or, for quoted services, "Precio base". */
 export function amountLabelFor(offering: Offering): string {
   const unit = priceUnit(offering.code)
   return offering.pricingMode === 'FIXED' && unit ? `Precio ${unit}` : 'Precio base'

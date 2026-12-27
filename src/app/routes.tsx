@@ -35,7 +35,7 @@ import {
   BookingConfirmationPage,
   MY_BOOKING_PATH,
   MyBookingPage,
-  MyReceipt,
+  PaymentOutcome,
 } from '../features/myBooking'
 import { NEW_PARCEL_PATH, NewParcelPage } from '../features/parcels'
 import { PAYMENT_RESULT_PATH, PaymentResultPage } from '../features/payments'
@@ -108,15 +108,21 @@ export const routes: RouteObject[] = [
               },
               {
                 path: BOOKING_CONFIRMED_PATH,
-                ...titled('Código de reserva'),
+                ...titled('Tu reserva'),
                 element: <BookingConfirmationPage />,
               },
               {
                 path: PAYMENT_RESULT_PATH,
                 ...titled('Resultado del pago'),
-                element: <PaymentResultPage renderReceipt={(code) => <MyReceipt code={code} />} />,
+                element: (
+                  <PaymentResultPage
+                    renderOutcome={(code, checkAgain) => (
+                      <PaymentOutcome code={code} onCheckAgain={checkAgain} />
+                    )}
+                  />
+                ),
               },
-              { path: MY_BOOKING_PATH, ...titled('Mi reserva'), element: <MyBookingPage /> },
+              { path: MY_BOOKING_PATH, ...titled('Mis reservas'), element: <MyBookingPage /> },
             ],
           },
         ],

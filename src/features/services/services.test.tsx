@@ -31,7 +31,7 @@ describe('booking pages', () => {
     renderApp('/')
 
     expect(await screen.findByText(/no estamos tomando reservas nuevas/)).toBeVisible()
-    expect(screen.queryByText('¿Cómo funciona?')).not.toBeInTheDocument()
+    expect(screen.queryByText('Cómo reservar')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Consultá tu reserva' })).toBeVisible()
   })
 })

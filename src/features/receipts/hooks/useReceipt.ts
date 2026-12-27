@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { companyInitials, safeLogoUrl, useCompany, type PublicCompany } from '../../company'
+import { companyInitials, safeImageUrl, useCompany, type PublicCompany } from '../../company'
 import { renderReceipt } from '../image/renderReceipt'
 import { createReceipt, hasReceipt } from '../receipt'
 import type { Receipt, ReceiptBooking, ReceiptIssuer } from '../types'
@@ -15,7 +15,7 @@ export type LoadReceiptBooking = () => Promise<ReceiptBooking | null>
 function issuerOf(company: PublicCompany): ReceiptIssuer {
   return {
     name: company.name,
-    logoUrl: safeLogoUrl(company.logoUrl),
+    logoUrl: safeImageUrl(company.logoUrl),
     initials: companyInitials(company.name),
     contact: [company.whatsapp && `WhatsApp ${company.whatsapp}`, company.email].filter(
       (contact): contact is string => Boolean(contact),

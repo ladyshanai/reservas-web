@@ -1,14 +1,17 @@
 import { useRef } from 'react'
 import { Ticket } from 'lucide-react'
 import { Link, Outlet } from 'react-router'
-import { CompanyBrand, CompanyContact, useCompany } from '../../features/company'
+import { CompanyBrand, CompanyFooter, useCompany } from '../../features/company'
 import { useFocusOnNavigation } from '../../shared/hooks/useFocusOnNavigation'
 import { MY_BOOKING_PATH } from '../../shared/routing/paths'
 import { SkipLink } from '../../shared/ui/SkipLink'
 
 const MAIN_ID = 'contenido'
 
-/** Customers' layout: light header with the company and "Mi reserva", centered content. */
+/**
+ * Customers' layout: light header with the company and "Mis reservas", centered content, and
+ * its contact and conditions at the bottom of every page.
+ */
 export function PublicLayout() {
   const { data: company } = useCompany()
   const main = useRef<HTMLElement>(null)
@@ -21,10 +24,11 @@ export function PublicLayout() {
           <CompanyBrand company={company} to="/" />
           <Link
             to={MY_BOOKING_PATH}
-            className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-brand shadow-xs transition-colors hover:border-brand-muted hover:bg-brand-soft sm:px-4"
+            className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm font-semibold text-brand shadow-xs transition-colors hover:border-brand-muted hover:bg-brand-soft sm:px-4"
           >
-            <Ticket aria-hidden className="size-4" />
-            Mi reserva
+            {/* Phones need the room for the name of the company. */}
+            <Ticket aria-hidden className="hidden size-4 sm:block" />
+            Mis reservas
           </Link>
         </div>
       </header>
@@ -36,10 +40,9 @@ export function PublicLayout() {
       >
         <Outlet />
       </main>
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-5xl flex-col gap-x-6 gap-y-2 px-4 py-6 text-sm text-ink-muted sm:px-6 md:flex-row md:items-center md:justify-between">
-          <p>Reservas online de {company?.name ?? 'la empresa'}.</p>
-          {company && <CompanyContact company={company} />}
+      <footer className="border-t border-line bg-surface text-sm text-ink-muted">
+        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+          {company ? <CompanyFooter company={company} /> : <p>Reservas online de la empresa.</p>}
         </div>
       </footer>
     </div>

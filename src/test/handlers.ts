@@ -97,6 +97,8 @@ export const company = {
   secondaryColor: '#FDE718',
   whatsapp: null,
   email: null,
+  tagline: null,
+  terms: null,
   cancellationNoticeHours: 0,
   paymentMethods: ['ONLINE'],
   messageChannels: [] as string[],
@@ -104,6 +106,7 @@ export const company = {
     {
       code: 'PARCEL',
       name: 'Paquetería',
+      description: null,
       pricingMode: 'QUOTED',
       travelsWith: 'Puerta a puerta',
       windowDays: 60,
@@ -115,6 +118,7 @@ export const company = {
     {
       code: 'DOOR_TO_DOOR',
       name: 'Puerta a puerta',
+      description: null,
       pricingMode: 'FIXED',
       travelsWith: null,
       windowDays: 60,
@@ -133,6 +137,7 @@ export const company = {
     {
       code: 'EXCLUSIVE',
       name: 'Viaje exclusivo',
+      description: null,
       pricingMode: 'FIXED',
       travelsWith: null,
       windowDays: 90,
@@ -151,6 +156,7 @@ export const company = {
 export function adminOfferings(changes: Partial<Record<string, Partial<AdminOffering>>> = {}) {
   const base = {
     status: 'ENABLED',
+    description: null,
     baseOfferingId: null,
     shareableOfferingId: null,
     unfinishedBookings: 0,

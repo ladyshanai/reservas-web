@@ -1,4 +1,4 @@
-import { MonitorSmartphone, Search } from 'lucide-react'
+import { MonitorSmartphone } from 'lucide-react'
 import { useState } from 'react'
 import { AccessCodeResult } from '../../../shared/booking/AccessCodeResult'
 import { formatBookingCode } from '../../../shared/format/bookingCode'
@@ -8,11 +8,10 @@ import { useCreateAccessCode, useForgetBooking } from '../hooks/useMyBooking'
 export interface DeviceAccessProps {
   readonly code: string
   readonly onForgotten: () => void
-  readonly onAnother: () => void
 }
 
 /** Where the booking can be opened: here, on another device, or no longer here. */
-export function DeviceAccess({ code, onForgotten, onAnother }: DeviceAccessProps) {
+export function DeviceAccess({ code, onForgotten }: DeviceAccessProps) {
   const forget = useForgetBooking(code)
   const [isSharing, setSharing] = useState(false)
   return (
@@ -21,9 +20,6 @@ export function DeviceAccess({ code, onForgotten, onAnother }: DeviceAccessProps
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
         <Button variant="secondary" icon={MonitorSmartphone} onClick={() => setSharing(true)}>
           Usar en otro dispositivo
-        </Button>
-        <Button variant="secondary" icon={Search} onClick={onAnother}>
-          Ver otra reserva
         </Button>
         <ConfirmButton
           label="Olvidar en este dispositivo"
@@ -48,7 +44,7 @@ function ShareAccess({ code }: { readonly code: string }) {
     return (
       <AccessCodeResult code={accessCode.data}>
         <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-ink">
-          <li>En el otro dispositivo, entrá a «Mi reserva».</li>
+          <li>En el otro dispositivo, entrá a «Mis reservas».</li>
           <li>
             Buscá la reserva <span className="font-mono">{formatBookingCode(code)}</span>.
           </li>

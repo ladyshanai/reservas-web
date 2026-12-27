@@ -76,6 +76,41 @@ describe('services tab', () => {
     expect(sent).toEqual([{ status: 'CLOSING' }, { status: 'DISABLED' }])
   })
 
+  it('describes a service for the website, or goes back to the general text', async () => {
+    let description: string | null = null
+    const sent: unknown[] = []
+    server.use(
+      loggedInAs(admin),
+      csrfHandler,
+      http.get(`${API}/admin/offerings`, () =>
+        HttpResponse.json(adminOfferings({ EXCLUSIVE: { description } })),
+      ),
+      http.put(`${API}/admin/offerings/3/description`, async ({ request }) => {
+        const body = (await request.json()) as { description: string }
+        sent.push(body)
+        description = body.description || null
+        return HttpResponse.json(adminOfferings({ EXCLUSIVE: { description } })[2])
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp('/admin/configuracion/servicios')
+    const card = within(await screen.findByRole('region', { name: 'Viaje exclusivo' }))
+    expect(card.getByText(/^Un vehículo completo para vos/)).toBeVisible()
+
+    await user.click(card.getByRole('button', { name: 'Editar descripción' }))
+    const field = card.getByLabelText('Descripción en la web')
+    expect(field).toHaveFocus()
+    await user.type(field, 'Salís cuando{Enter}quieras.')
+    await user.click(card.getByRole('button', { name: 'Guardar descripción' }))
+    expect(await card.findByText('Salís cuando quieras.')).toBeVisible()
+
+    await user.click(card.getByRole('button', { name: 'Editar descripción' }))
+    await user.clear(card.getByLabelText('Descripción en la web'))
+    await user.click(card.getByRole('button', { name: 'Guardar descripción' }))
+    expect(await card.findByText(/^Un vehículo completo para vos/)).toBeVisible()
+    expect(sent).toEqual([{ description: 'Salís cuando quieras.' }, { description: '' }])
+  })
+
   it('asks the website again after enabling one, skipping what the browser remembers', async () => {
     let changes: Parameters<typeof adminOfferings>[0] = { EXCLUSIVE: DISABLED }
     const fetched = vi.spyOn(globalThis, 'fetch')
@@ -110,7 +145,12 @@ describe('services tab', () => {
 
     const doorToDoor = await screen.findByRole('region', { name: 'Puerta a puerta' })
     expect(within(doorToDoor).getByText(/primero deshabilitá «Paquetería»/)).toBeVisible()
-    expect(within(doorToDoor).queryByRole('button')).not.toBeInTheDocument()
+    // Its description can always change; its state, not until then.
+    expect(
+      within(doorToDoor)
+        .getAllByRole('button')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['Editar descripción'])
   })
 
   it('changes the departures of the parcels only while they are disabled', async () => {

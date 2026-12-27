@@ -1,39 +1,72 @@
-import { ChevronRight } from 'lucide-react'
-import { Link } from 'react-router'
-import { myBookingPath } from '../../../shared/booking/myBookingLink'
-import { StatusBadge } from '../../../shared/booking/StatusBadge'
-import type { PublicBooking } from '../../../shared/booking/types'
-import { formatBookingCode } from '../../../shared/format/bookingCode'
-import { formatWeekdayDate } from '../../../shared/format/dates'
-import { Card, CardHeader } from '../../../shared/ui'
+import { CalendarClock, CalendarX2, History } from 'lucide-react'
+import { ButtonLink, Card, EmptyState, FilterTabs } from '../../../shared/ui'
+import type { MyBooking } from '../types'
+import { MyBookingCard } from './MyBookingCard'
 
-/** Bookings this browser may manage: they open without typing anything. */
-export function MyBookingsList({ bookings }: { readonly bookings: readonly PublicBooking[] }) {
+export type BookingsTab = 'UPCOMING' | 'HISTORY'
+
+export interface MyBookingsListProps {
+  readonly bookings: readonly MyBooking[]
+  readonly tab: BookingsTab
+  readonly onTabChange: (tab: BookingsTab) => void
+}
+
+/** Bookings this browser may manage, which open without typing anything. The backend says which are still ahead. */
+export function MyBookingsList({ bookings, tab, onTabChange }: MyBookingsListProps) {
+  if (bookings.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon={CalendarX2}
+          title="No hay reservas en este dispositivo"
+          description="Las que hagas desde acá van a aparecer en esta página."
+          action={<ButtonLink to="/">Hacer una reserva</ButtonLink>}
+        />
+      </Card>
+    )
+  }
+  // They arrive with the latest trips first: ahead, the next one matters most.
+  const upcoming = bookings.filter((booking) => booking.upcoming).toReversed()
+  const history = bookings.filter((booking) => !booking.upcoming)
+  const shown = tab === 'UPCOMING' ? upcoming : history
   return (
-    <Card padding="lg">
-      <CardHeader title="Tus reservas en este dispositivo" />
-      <ul className="flex flex-col divide-y divide-line">
-        {bookings.map((booking) => (
-          <li key={booking.code}>
-            <Link
-              to={myBookingPath(booking.code)}
-              className="focus-ring -mx-2 flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-surface-muted"
-            >
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-medium text-ink">{booking.offeringName}</span>
-                <span className="text-sm text-ink">
-                  {formatWeekdayDate(booking.date)} ·{' '}
-                  <span className="font-mono">{formatBookingCode(booking.code)}</span>
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2">
-                <StatusBadge status={booking.status} />
-                <ChevronRight aria-hidden className="size-4 text-ink-muted" />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <section aria-label="Tus reservas en este dispositivo" className="flex flex-col gap-4">
+      <FilterTabs
+        label="Qué reservas ver"
+        value={tab}
+        onChange={onTabChange}
+        tabs={[
+          { value: 'UPCOMING', label: 'Próximas', count: upcoming.length },
+          { value: 'HISTORY', label: 'Historial', count: history.length },
+        ]}
+      />
+      <h2 className="sr-only">{tab === 'UPCOMING' ? 'Próximas' : 'Historial'}</h2>
+      {shown.length > 0 ? (
+        <ul className="grid gap-4">
+          {shown.map((booking) => (
+            <li key={booking.code}>
+              <MyBookingCard booking={booking} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Card>
+          {tab === 'UPCOMING' ? (
+            <EmptyState
+              icon={CalendarClock}
+              title="No tenés reservas próximas"
+              description="Las anteriores están en Historial."
+              action={<ButtonLink to="/">Hacer una reserva</ButtonLink>}
+            />
+          ) : (
+            <EmptyState
+              icon={History}
+              title="Todavía no hay historial"
+              description="Acá van a quedar las reservas que ya pasaron o se cancelaron."
+            />
+          )}
+        </Card>
+      )}
+    </section>
   )
 }

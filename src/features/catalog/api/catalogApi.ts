@@ -6,12 +6,14 @@ export function getOfferings(signal?: AbortSignal): Promise<Offering[]> {
   return apiRequest<Offering[]>(publicPath('/offerings'), { signal })
 }
 
+/** includeFull: also the departures without free seats, to show the whole day. */
 export function getSlots(
   offeringId: number,
-  range: { readonly from: string; readonly to: string },
+  range: DateRange,
+  includeFull: boolean,
   signal?: AbortSignal,
 ): Promise<Slot[]> {
-  const query = new URLSearchParams(range)
+  const query = new URLSearchParams({ ...range, ...(includeFull && { includeFull: 'true' }) })
   return apiRequest<Slot[]>(publicPath(`/offerings/${offeringId}/slots?${query}`), { signal })
 }
 
@@ -22,7 +24,7 @@ export function getOfferingRates(
   return apiRequest<OfferingRate[]>(publicPath(`/offerings/${offeringId}/rates`), { signal })
 }
 
-/** Days of the range with departures: AVAILABLE if one still has seats, FULL if all are full. */
+/** Days of the range: AVAILABLE if a departure still has seats, FULL if none has, CLOSED by the company. */
 export function getOfferingCalendar(
   offeringId: number,
   range: DateRange,

@@ -1,7 +1,7 @@
 import { ApiError, apiRequest, publicPath } from '../../../shared/api'
 import type { CustomerDecision } from '../../../shared/booking/bookingStatus'
 import type { AccessCode, PublicBooking } from '../../../shared/booking/types'
-import type { CustomerBooking, FoundBooking } from '../types'
+import type { CustomerBooking, FoundBooking, MyBooking } from '../types'
 
 // The browser proves it may manage a booking with a cookie the scripts cannot read: nothing here handles it.
 
@@ -10,8 +10,8 @@ function bookingPath(code: string, path = ''): string {
 }
 
 /** Bookings this browser may manage. */
-export function getMyBookings(signal?: AbortSignal): Promise<PublicBooking[]> {
-  return apiRequest<PublicBooking[]>(publicPath('/bookings'), { signal })
+export function getMyBookings(signal?: AbortSignal): Promise<MyBooking[]> {
+  return apiRequest<MyBooking[]>(publicPath('/bookings'), { signal })
 }
 
 /** The whole booking if this browser may manage it; otherwise, what its code shows to anyone. */
@@ -37,16 +37,6 @@ export function changeBookingStatus(
   status: CustomerDecision,
 ): Promise<CustomerBooking> {
   return apiRequest<CustomerBooking>(bookingPath(code), { method: 'PATCH', body: { status } })
-}
-
-/** One photo per request, multipart field "photo". */
-export function uploadParcelPhoto(code: string, photo: File): Promise<unknown> {
-  const form = new FormData()
-  form.append('photo', photo, photo.name)
-  return apiRequest<unknown>(publicPath(`/parcels/${encodeURIComponent(code)}/photos`), {
-    method: 'POST',
-    body: form,
-  })
 }
 
 /** A code to open the booking on another device. */

@@ -11,11 +11,16 @@ export function useOfferingsWithCode(code: string) {
   })
 }
 
-export function useSlots(offeringId: number | null, from: string, to: string) {
+/** Departures of a day: the ones with free seats and, if asked, the full ones too. */
+export function useDaySlots(
+  offeringId: number | null,
+  date: string | null,
+  { includeFull = false } = {},
+) {
   return useQuery({
-    queryKey: catalogKeys.slots(offeringId ?? 0, from, to),
-    queryFn: ({ signal }) => getSlots(offeringId!, { from, to }, signal),
-    enabled: offeringId !== null,
+    queryKey: catalogKeys.daySlots(offeringId ?? 0, date ?? '', includeFull),
+    queryFn: ({ signal }) => getSlots(offeringId!, { from: date!, to: date! }, includeFull, signal),
+    enabled: offeringId !== null && date !== null,
   })
 }
 

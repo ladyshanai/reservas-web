@@ -11,6 +11,8 @@ export type OfferingStatus = 'ENABLED' | 'CLOSING' | 'DISABLED'
 
 /** A service as the company manages it, with what it still has to finish. */
 export interface AdminOffering extends Offering {
+  /** What the website says about it; null: a general text. */
+  readonly description: string | null
   readonly status: OfferingStatus
   /** The service whose departures it uses (parcels), or null if it has its own. */
   readonly baseOfferingId: number | null

@@ -49,7 +49,7 @@ export function SetupCard() {
             <li key={key}>
               <Link
                 to={to}
-                className="focus-ring flex min-h-11 items-center gap-3 px-4 py-2 text-sm transition-colors hover:bg-surface-muted sm:px-5"
+                className="focus-ring flex min-h-11 items-center gap-3 px-4 py-2 text-sm transition-colors hover:bg-canvas sm:px-5"
               >
                 <Icon
                   aria-hidden

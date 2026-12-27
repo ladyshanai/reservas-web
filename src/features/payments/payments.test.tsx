@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +15,9 @@ import {
 } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
+import type { BookingStatus } from '../../shared/booking/bookingStatus'
 import type { PaymentDetails, PaymentOptions } from '../../shared/booking/paymentMethods'
+import type { CustomerBooking } from '../myBooking'
 
 const EMAIL = 'ana@example.com'
 const pending = bookingSummary({
@@ -28,7 +30,12 @@ vi.mock('../../shared/routing/leaveSite', () => ({
   leaveSite: vi.fn(() => new Promise<void>(() => {})),
 }))
 
-function lookupAnswers(status: 'PENDING_PAYMENT' | 'CONFIRMED') {
+// jsdom has no canvas: the drawing itself is checked in a real browser.
+vi.mock('../receipts/image/renderReceipt', () => ({
+  renderReceipt: vi.fn(async () => new File(['png'], 'Reserva.png', { type: 'image/png' })),
+}))
+
+function lookupAnswers(status: BookingStatus, more: Partial<CustomerBooking> = {}) {
   return http.get(`${PUBLIC}/bookings/${CODE}`, () =>
     HttpResponse.json({
       kind: 'DOOR_TO_DOOR',
@@ -39,6 +46,7 @@ function lookupAnswers(status: 'PENDING_PAYMENT' | 'CONFIRMED') {
         destinationAddress: 'Aeroparque',
         flightCode: null,
       },
+      ...more,
     }),
   )
 }
@@ -52,9 +60,11 @@ async function openMyBooking() {
 describe('paying a booking', () => {
   beforeEach(() => {
     server.use(http.get(`${PUBLIC}/bookings`, () => HttpResponse.json([])))
+    URL.createObjectURL = vi.fn(() => 'blob:receipt')
+    URL.revokeObjectURL = vi.fn()
   })
 
-  it('pays from Mi reserva and comes back to a confirmed booking', async () => {
+  it('pays from Mis reservas and comes back to a confirmed booking', async () => {
     let checkoutBody: unknown
     let confirmations = 0
     let paid = false
@@ -84,13 +94,16 @@ describe('paying a booking', () => {
     )
     const { user, router } = await openMyBooking()
 
-    expect(await screen.findByText(/Falta pagar/)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Pago' })).toHaveTextContent(/Falta pagar/)
     await user.click(screen.getByRole('button', { name: 'Pagar con Mercado Pago' }))
 
-    expect(await screen.findByRole('heading', { name: '¡Pago aprobado!' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Tu reserva está confirmada' }),
+    ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/pago/resultado')
     expect(screen.getByLabelText('Código de reserva')).toHaveTextContent('33YM ZCEX')
-    expect(screen.getByRole('button', { name: 'Ver comprobante' })).toBeInTheDocument()
+    // Right there, without opening anything.
+    expect(await screen.findByRole('link', { name: 'Guardar comprobante' })).toBeInTheDocument()
     expect(checkoutBody).toEqual({})
     expect(confirmations).toBe(1)
 
@@ -161,11 +174,14 @@ describe('paying a booking', () => {
     expect(
       await screen.findByRole('heading', { name: 'Tu pago está en revisión' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('¡Pago aprobado!')).not.toBeInTheDocument()
+    expect(screen.queryByText('Tu reserva está confirmada')).not.toBeInTheDocument()
 
     status = 'CONFIRMED'
-    await user.click(screen.getByRole('button', { name: 'Consultar de nuevo' }))
-    expect(await screen.findByRole('heading', { name: '¡Pago aprobado!' })).toBeInTheDocument()
+    server.use(lookupAnswers('CONFIRMED'))
+    await user.click(screen.getByRole('button', { name: 'Volver a verificar' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Tu reserva está confirmada' }),
+    ).toBeInTheDocument()
   })
 
   it('sends the customer to the company if there is no way to pay left', async () => {
@@ -202,9 +218,10 @@ describe('paying a booking', () => {
     expect(leaveSite).not.toHaveBeenCalled()
   })
 
-  it('shows why a payment could not be confirmed', async () => {
+  it('shows that the time to pay is over, and lets book again', async () => {
     server.use(
       csrfHandler,
+      lookupAnswers('EXPIRED'),
       http.post(`${PUBLIC}/bookings/${CODE}/payment-confirmations`, () =>
         problem(422, 'Se venció el tiempo para pagar. Hacé una nueva reserva.'),
       ),
@@ -212,11 +229,13 @@ describe('paying a booking', () => {
     renderApp(`/pago/resultado?codigo=${CODE}`)
 
     expect(
-      await screen.findByRole('heading', { name: 'No pudimos confirmar el pago' }),
+      await screen.findByRole('heading', { name: 'Venció el tiempo para pagar' }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Se venció el tiempo para pagar. Hacé una nueva reserva.'),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Elegir otra fecha' })).toHaveAttribute(
+      'href',
+      '/reservar',
+    )
+    expect(screen.queryByRole('button', { name: /Pagar/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver mi reserva' })).toHaveAttribute(
       'href',
       `/mi-reserva#codigo=${CODE}`,
@@ -235,7 +254,7 @@ describe('paying a booking', () => {
     expect(
       await screen.findByRole('heading', { name: 'Seguí desde donde reservaste' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/Pago aprobado|No pudimos confirmar/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/confirmada$|no se completó/)).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Ver mi reserva' })).toHaveAttribute(
       'href',
       `/mi-reserva#codigo=${CODE}`,
@@ -245,6 +264,7 @@ describe('paying a booking', () => {
   it('a paid booking cancelled later is not shown as good news', async () => {
     server.use(
       csrfHandler,
+      lookupAnswers('CANCELLED', { paymentStatus: 'REFUNDED' }),
       http.post(`${PUBLIC}/bookings/${CODE}/payment-confirmations`, () =>
         HttpResponse.json({ bookingCode: CODE, status: 'CANCELLED' }),
       ),
@@ -254,8 +274,106 @@ describe('paying a booking', () => {
     expect(
       await screen.findByRole('heading', { name: 'Esta reserva ya no está activa' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('¡Pago aprobado!')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Ver comprobante' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Tu reserva está confirmada')).not.toBeInTheDocument()
+    expect(screen.getByText(/La empresa devolvió el pago de/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Guardar comprobante' })).not.toBeInTheDocument()
+  })
+
+  it('never says a payment was approved because of the address of the page', async () => {
+    let checks = 0
+    server.use(
+      csrfHandler,
+      lookupAnswers('PENDING_PAYMENT'),
+      http.post(`${PUBLIC}/bookings/${CODE}/payment-confirmations`, () => {
+        checks++
+        return problem(422, 'El pago todavía no se hizo.')
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp(`/pago/resultado?codigo=${CODE}&status=approved&collection_status=approved`)
+
+    expect(await screen.findByRole('heading', { name: 'El pago no se completó' })).toHaveFocus()
+    expect(screen.queryByText(/está confirmada|El pago está aprobado/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Ya pagué: volver a verificar' }))
+    await waitFor(() => expect(checks).toBe(2))
+
+    // Paying again comes back to this same page, which has to ask once more.
+    server.use(
+      http.post(`${PUBLIC}/bookings/${CODE}/checkouts`, () =>
+        HttpResponse.json({ checkoutUrl: `/pago/resultado?codigo=${CODE}` }, { status: 201 }),
+      ),
+    )
+    await user.click(await screen.findByRole('button', { name: 'Intentar de nuevo' }))
+    await waitFor(() => expect(checks).toBe(3))
+  })
+
+  it.each([500, 503])(
+    'does not know what happened if checking the payment fails (%s)',
+    async (status) => {
+      server.use(
+        csrfHandler,
+        http.post(`${PUBLIC}/bookings/${CODE}/payment-confirmations`, () =>
+          problem(status, 'Falló.'),
+        ),
+      )
+      renderApp(`/pago/resultado?codigo=${CODE}`)
+
+      expect(
+        await screen.findByRole('heading', { name: 'No pudimos consultar el pago' }),
+      ).toBeInTheDocument()
+      expect(screen.getByText(/No pagues de nuevo hasta verificarlo/)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Volver a verificar' })).toBeInTheDocument()
+    },
+  )
+
+  it('counts the last hours, and when they end asks the backend instead of deciding', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let status: BookingStatus = 'PENDING_PAYMENT'
+      const paymentDueAt = new Date(Date.now() + 10 * 60_000).toISOString()
+      server.use(
+        csrfHandler,
+        http.get(`${PUBLIC}/bookings/${CODE}`, () => {
+          const booking = { ...pending, status, paymentDueAt }
+          return HttpResponse.json({
+            kind: 'DOOR_TO_DOOR',
+            booking,
+            paymentOptions: optionsOf(booking),
+            transfer: { originAddress: 'A', destinationAddress: 'B', flightCode: null },
+          })
+        }),
+      )
+      renderApp(`/mi-reserva#codigo=${CODE}`)
+      expect(await screen.findByRole('timer', { name: 'Tiempo para pagar' })).toHaveTextContent(
+        /^(10:00|09:5\d)$/,
+      )
+
+      await act(() => vi.advanceTimersByTimeAsync(10 * 60_000 + 1_000))
+      expect(await screen.findByText('Se terminó el tiempo para pagar')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Pagar con/ })).not.toBeInTheDocument()
+      expect(screen.queryByText('Vencida')).not.toBeInTheDocument()
+
+      // The payment had arrived at the last moment.
+      status = 'CONFIRMED'
+      await act(() => vi.advanceTimersByTimeAsync(16_000))
+      expect(await screen.findByText('Confirmada')).toBeInTheDocument()
+      expect(screen.queryByText('Se terminó el tiempo para pagar')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it.each([
+    ['TO_REFUND', /te tiene que devolver el pago/],
+    ['REFUNDED', /La empresa devolvió el pago/],
+    ['DISPUTED', /un reclamo abierto/],
+  ] as const)('tells in Mis reservas that the money is %s', async (paymentStatus, text) => {
+    server.use(csrfHandler, lookupAnswers('CANCELLED', { paymentStatus }))
+    await openMyBooking()
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
   it('asks for nothing without a booking code', async () => {

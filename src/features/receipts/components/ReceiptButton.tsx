@@ -5,7 +5,7 @@ import { Alert, Button, Modal, Spinner, type ButtonProps } from '../../../shared
 import { useReceipt, type LoadReceiptBooking } from '../hooks/useReceipt'
 import { ReceiptPreview } from './ReceiptPreview'
 
-interface ReceiptContentProps {
+export interface ReceiptViewProps {
   readonly code: string
   readonly load: LoadReceiptBooking
   /** Only in the panel, where the company writes to its customer. */
@@ -13,7 +13,7 @@ interface ReceiptContentProps {
 }
 
 export interface ReceiptButtonProps
-  extends ReceiptContentProps, Pick<ButtonProps, 'variant' | 'size'> {
+  extends ReceiptViewProps, Pick<ButtonProps, 'variant' | 'size'> {
   readonly onClose?: () => void
 }
 
@@ -36,14 +36,14 @@ export function ReceiptButton({ variant, size, onClose, ...content }: ReceiptBut
         Ver comprobante
       </Button>
       <Modal isOpen={isOpen} title="Comprobante de reserva" onClose={close}>
-        <ReceiptContent {...content} />
+        <ReceiptView {...content} />
       </Modal>
     </>
   )
 }
 
-/** Lives only while the dialog is open: opening it again makes a new receipt. */
-function ReceiptContent({ code, load, customerPhone }: ReceiptContentProps) {
+/** The receipt and what can be done with it. It is made again each time it appears: in a dialog, when it opens. */
+export function ReceiptView({ code, load, customerPhone }: ReceiptViewProps) {
   const { data, error, isFetching, refetch } = useReceipt(code, load)
   if (error && !isFetching) {
     return (
@@ -64,7 +64,7 @@ function ReceiptContent({ code, load, customerPhone }: ReceiptContentProps) {
       <Alert tone="warning">
         Esta reserva ya no tiene comprobante.{' '}
         {customerPhone === undefined
-          ? 'Mirá su estado actual en «Mi reserva».'
+          ? 'Mirá su estado actual en «Mis reservas».'
           : 'Su estado cambió: cerrá esta ventana para verla actualizada.'}
       </Alert>
     )

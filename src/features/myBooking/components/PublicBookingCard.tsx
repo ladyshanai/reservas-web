@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CalendarDays, KeyRound, Ticket } from 'lucide-react'
 import { useForm } from 'react-hook-form'
+import { CUSTOMER_STATUS_LABELS } from '../customerStatus'
 import { StatusBadge } from '../../../shared/booking/StatusBadge'
 import type { PublicBooking } from '../../../shared/booking/types'
 import { formatBookingCode, normalizeBookingCode } from '../../../shared/format/bookingCode'
@@ -31,7 +32,7 @@ export function PublicBookingCard({ booking }: { readonly booking: PublicBooking
           <h2 className="font-mono text-lg font-semibold tracking-wider">
             {formatBookingCode(booking.code)}
           </h2>
-          <StatusBadge status={booking.status} />
+          <StatusBadge status={booking.status} labels={CUSTOMER_STATUS_LABELS} />
         </div>
         <DetailList
           items={[

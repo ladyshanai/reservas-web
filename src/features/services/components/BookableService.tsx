@@ -1,7 +1,7 @@
 import { CalendarOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ButtonLink, Card, EmptyState, PageContainer, Spinner } from '../../../shared/ui'
-import { useCompany } from '../../company'
+import { CompanyUnavailable, useCompany } from '../../company'
 import type { ServiceCode } from '../services'
 
 export interface BookableServiceProps {
@@ -15,7 +15,7 @@ export interface BookableServiceProps {
  * link. It saves them the form; what decides is the API, which answers 404.
  */
 export function BookableService({ code, children }: BookableServiceProps) {
-  const { data: company, isPending } = useCompany()
+  const { data: company, isPending, refetch } = useCompany()
   if (isPending) {
     return (
       <PageContainer>
@@ -23,8 +23,9 @@ export function BookableService({ code, children }: BookableServiceProps) {
       </PageContainer>
     )
   }
-  // Without the company nobody knows: the page asks the API and shows its answer.
-  if (!company || company.offerings.some((offering) => offering.code === code)) return children
+  // Not the page: it asks for the company again, which would come back here to load it, without end.
+  if (!company) return <CompanyUnavailable onRetry={() => void refetch()} />
+  if (company.offerings.some((offering) => offering.code === code)) return children
   return (
     <PageContainer>
       <Card padding="lg">

@@ -13,10 +13,12 @@ import {
   createRate,
   createSchedule,
   deleteBlockedPeriod,
+  describeOffering,
   getBlockedPeriods,
   getBookingRules,
   getBookingsInTheWay,
   getCompanyContact,
+  getCompanyHome,
   getCompanyProfile,
   getRateHistory,
   getScheduleBookings,
@@ -25,6 +27,7 @@ import {
   setScheduleActive,
   updateBookingRules,
   updateCompanyContact,
+  updateCompanyHome,
   updateCompanyProfile,
   updateOfferingRules,
   updateSchedule,
@@ -50,6 +53,7 @@ export const settingsKeys = {
   bookingsInTheWay: ({ startDate, endDate, offeringId }: BlockedDays) =>
     [...adminKeys.all, 'bookings-in-the-way', startDate, endDate, offeringId ?? null] as const,
   contact: [...adminKeys.all, 'contact'] as const,
+  home: [...adminKeys.all, 'home'] as const,
   profile: [...adminKeys.all, 'profile'] as const,
   rates: (offeringId: number) => [...adminKeys.all, 'rates', offeringId] as const,
   scheduleBookings: (scheduleId: number) =>
@@ -149,6 +153,21 @@ export function useChangeOfferingStatus(offeringId: number) {
         return saved
       }),
     ({ name, status }) => STATUS_TOASTS[status](name),
+  )
+}
+
+export function useDescribeOffering(offeringId: number) {
+  const queryClient = useQueryClient()
+  return useSettingsMutation(
+    (description: string) =>
+      describeOffering(offeringId, description).then((saved) => {
+        void refreshCompany(queryClient)
+        return saved
+      }),
+    () => ({
+      title: 'Descripción guardada',
+      description: 'La web de reservas la muestra en un minuto.',
+    }),
   )
 }
 
@@ -287,6 +306,20 @@ export function useRemoveLogo() {
     title: 'Logo quitado',
     description: 'En su lugar se ven las iniciales de tu empresa.',
   })
+}
+
+export function useCompanyHome() {
+  return useQuery({
+    queryKey: settingsKeys.home,
+    queryFn: ({ signal }) => getCompanyHome(signal),
+  })
+}
+
+export function useUpdateCompanyHome() {
+  return useCompanyMutation(
+    (texts: { tagline: string; terms: string }) => updateCompanyHome(texts),
+    { title: 'Textos guardados', description: 'La web de reservas los muestra en un minuto.' },
+  )
 }
 
 export function useBookingRules() {

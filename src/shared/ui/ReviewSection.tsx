@@ -1,16 +1,10 @@
-import { useId, type ReactNode } from 'react'
+import { useId } from 'react'
 import { Button } from './Button'
 import { Card } from './Card'
+import { SummaryList, type SummaryListProps } from './SummaryList'
 
-export interface ReviewItem {
-  readonly label: string
-  readonly value: ReactNode
-}
-
-export interface ReviewSectionProps {
+export interface ReviewSectionProps extends SummaryListProps {
   readonly title: string
-  /** Lines without data are left out, so a review never shows an empty field. */
-  readonly items: readonly (ReviewItem | false | null | undefined)[]
   /** Goes back to where this data is filled in; without it there is no "Editar". */
   readonly onEdit?: () => void
 }
@@ -36,16 +30,9 @@ export function ReviewSection({ title, items, onEdit }: ReviewSectionProps) {
           </Button>
         )}
       </div>
-      <dl className="mt-2 flex flex-col gap-3">
-        {items
-          .filter((item): item is ReviewItem => Boolean(item))
-          .map(({ label, value }) => (
-            <div key={label} className="flex justify-between gap-4">
-              <dt className="shrink-0 text-ink-muted">{label}</dt>
-              <dd className="min-w-0 text-right font-medium wrap-anywhere text-ink">{value}</dd>
-            </div>
-          ))}
-      </dl>
+      <div className="mt-2">
+        <SummaryList items={items} />
+      </div>
     </Card>
   )
 }

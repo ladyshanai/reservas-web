@@ -1,4 +1,4 @@
-import { Car, DoorOpen, Package, type LucideIcon } from 'lucide-react'
+import { Car, Package, Users, type LucideIcon } from 'lucide-react'
 import { ADMIN_PATH } from '../../shared/routing/paths'
 import { OFFERING_CODES } from '../catalog/offeringCodes'
 
@@ -8,9 +8,13 @@ export type ServiceCode = (typeof OFFERING_CODES)[keyof typeof OFFERING_CODES]
 export interface Service {
   readonly code: ServiceCode
   readonly icon: LucideIcon
-  /** Page of the website where customers book it, and the text of the button that leads there. */
+  /** What the customer wants to do, as the home page says it. The same for every company: nothing here depends on one. */
+  readonly title: string
+  /** Page of the website where customers book it, and the text of the link that leads there. */
   readonly bookingPath: string
   readonly bookingLabel: string
+  /** What it is, for a company that did not describe it. */
+  readonly description: string
   /** Section of the panel, and its name in the menu. */
   readonly panelPath: string
   readonly panelLabel: string
@@ -23,25 +27,32 @@ export interface Service {
 export const SERVICES = {
   [OFFERING_CODES.DOOR_TO_DOOR]: {
     code: OFFERING_CODES.DOOR_TO_DOOR,
-    icon: DoorOpen,
+    icon: Users,
+    title: 'Viajar puerta a puerta',
     bookingPath: '/reservar',
-    bookingLabel: 'Reservar viaje',
+    bookingLabel: 'Reservar mi lugar',
+    description:
+      'Te buscamos en tu domicilio y te llevamos a destino. Compartís el viaje con otros pasajeros.',
     panelPath: `${ADMIN_PATH}/puerta-a-puerta`,
     panelLabel: 'Puerta a puerta',
   },
   [OFFERING_CODES.PARCEL]: {
     code: OFFERING_CODES.PARCEL,
     icon: Package,
+    title: 'Enviar o retirar un paquete',
     bookingPath: '/enviar-paquete',
-    bookingLabel: 'Enviar o retirar un paquete',
+    bookingLabel: 'Solicitar envío',
+    description: 'Enviamos o retiramos tus paquetes y encomiendas.',
     panelPath: `${ADMIN_PATH}/paquetes`,
     panelLabel: 'Paquetes',
   },
   [OFFERING_CODES.EXCLUSIVE]: {
     code: OFFERING_CODES.EXCLUSIVE,
     icon: Car,
+    title: 'Contratar un viaje privado',
     bookingPath: '/viaje-exclusivo',
-    bookingLabel: 'Reservar un viaje exclusivo',
+    bookingLabel: 'Reservar viaje privado',
+    description: 'Un vehículo completo para vos y tus acompañantes.',
     panelPath: `${ADMIN_PATH}/exclusivos`,
     panelLabel: 'Exclusivos',
   },

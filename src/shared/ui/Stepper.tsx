@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react'
 import { classNames } from './classNames'
 
 export interface StepperProps {
@@ -8,53 +7,31 @@ export interface StepperProps {
   readonly current: number
 }
 
-/** Progress of a multi-step process; screen readers hear "Paso 2 de 4" and the current step. */
+/** Progress of a multi-step process: the current step in words, and one bar per step. */
 export function Stepper({ steps, current }: StepperProps) {
   return (
-    <nav aria-label={`Paso ${current + 1} de ${steps.length}`}>
-      <ol className="flex items-center gap-2">
-        {steps.map((step, index) => {
-          const isDone = index < current
-          const isCurrent = index === current
-          return (
-            <li
-              key={step}
-              aria-current={isCurrent ? 'step' : undefined}
-              className={classNames(
-                'flex min-w-0 items-center gap-2',
-                // On phones only the current step shows its name: it takes the room it needs.
-                isCurrent ? 'flex-initial sm:flex-1' : 'flex-1',
-              )}
-            >
-              <span
-                className={classNames(
-                  'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors',
-                  isDone && 'bg-brand text-on-brand',
-                  isCurrent && 'bg-brand-soft text-brand ring-2 ring-brand',
-                  !isDone && !isCurrent && 'bg-surface-muted text-ink-muted',
-                )}
-              >
-                {isDone ? <Check aria-hidden className="size-4" /> : index + 1}
-              </span>
-              <span
-                className={classNames(
-                  'truncate text-sm',
-                  isCurrent ? 'font-semibold text-ink' : 'text-ink-muted',
-                  !isCurrent && 'max-sm:sr-only',
-                )}
-              >
-                {step}
-                {isDone && <span className="sr-only"> (listo)</span>}
-              </span>
-              {index < steps.length - 1 && (
-                <span
-                  aria-hidden
-                  className={classNames('h-px min-w-4 flex-1', isDone ? 'bg-brand' : 'bg-line')}
-                />
-              )}
-            </li>
-          )
-        })}
+    <nav aria-label={`Paso ${current + 1} de ${steps.length}`} className="flex flex-col gap-2">
+      {/* The list below says the same to screen readers. */}
+      <p aria-hidden className="text-sm text-ink-muted">
+        Paso {current + 1} de {steps.length}:{' '}
+        <span className="font-semibold text-ink">{steps[current]}</span>
+      </p>
+      <ol className="flex gap-1.5">
+        {steps.map((step, index) => (
+          <li
+            key={step}
+            aria-current={index === current ? 'step' : undefined}
+            className={classNames(
+              'h-1.5 flex-1 rounded-full',
+              index <= current ? 'bg-brand' : 'bg-line',
+            )}
+          >
+            <span className="sr-only">
+              {step}
+              {index < current && ' (listo)'}
+            </span>
+          </li>
+        ))}
       </ol>
     </nav>
   )

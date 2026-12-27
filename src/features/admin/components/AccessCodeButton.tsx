@@ -48,7 +48,7 @@ function IssueAccessCode({ bookingId, bookingCode, isNew = false }: AccessCodeBu
     return (
       <AccessCodeResult code={issue.data}>
         <p className="text-sm text-ink">
-          Dictáselo por teléfono. El cliente entra a «Mi reserva», busca el código de reserva{' '}
+          Dictáselo por teléfono. El cliente entra a «Mis reservas», busca el código de reserva{' '}
           <span className="font-mono">{formatBookingCode(bookingCode)}</span> e ingresa este código
           de acceso. Al cerrar esta ventana no lo vas a poder ver de nuevo, pero podés generar otro.
         </p>

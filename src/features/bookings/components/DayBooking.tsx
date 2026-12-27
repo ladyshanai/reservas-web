@@ -7,7 +7,7 @@ import {
   SlotPicker,
   SlotSummary,
   useOfferingRates,
-  useSlots,
+  useDaySlots,
   type OfferingRate,
   type Slot,
 } from '../../catalog'
@@ -16,25 +16,27 @@ import { DoorToDoorBookingForm, type DoorToDoorBookingFormProps } from './DoorTo
 function describeSlot(slot: Slot, rates: readonly OfferingRate[]): string {
   const seats = slot.freeSeats === 1 ? '1 lugar libre' : `${slot.freeSeats} lugares libres`
   const rate = rateOn(rates, slot.date, slot)
-  const price = rate ? `${formatMoney(rate.amount, rate.currency)} por lugar` : 'Sin precio cargado'
+  const price = rate
+    ? `${formatMoney(rate.amount, rate.currency)} por persona`
+    : 'Sin precio cargado'
   return `${seats} · ${price}`
 }
 
 export interface DayBookingProps<T extends CreatedBooking> extends Pick<
   DoorToDoorBookingFormProps<T>,
-  'seatsPerBooking' | 'bookedBy' | 'createBooking' | 'onBooked'
+  'seatsPerBooking' | 'createBooking' | 'onBooked'
 > {
   readonly offeringId: number
   readonly date: string
 }
 
-/** Inside a modal: the departures of the chosen day and, once one is picked, the form. */
+/** For the panel: the departures of the chosen day and, once one is picked, the form. */
 export function DayBooking<T extends CreatedBooking>({
   offeringId,
   date,
   ...form
 }: DayBookingProps<T>) {
-  const slots = useSlots(offeringId, date, date)
+  const slots = useDaySlots(offeringId, date)
   const rates = useOfferingRates(offeringId)
   const [chosenSlotId, setChosenSlotId] = useState<number | null>(null)
 

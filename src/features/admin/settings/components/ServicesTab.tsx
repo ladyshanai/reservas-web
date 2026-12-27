@@ -14,6 +14,7 @@ import { useAdminOfferings } from '../../hooks/useAdminOfferings'
 import type { AdminOffering, OfferingStatus } from '../../types'
 import { useChangeOfferingStatus } from '../hooks/useSettings'
 import { DeparturesChoice } from './DeparturesChoice'
+import { ServiceDescription } from './ServiceDescription'
 import { blockingService, cancelledAndPaidText, pendingText } from '../offeringStatus'
 
 const STATUS: Record<
@@ -130,6 +131,7 @@ function ServiceCard({
           )}
         </div>
       )}
+      <ServiceDescription offering={offering} />
       {shareable && <DeparturesChoice offering={offering} shareable={shareable} />}
     </Card>
   )

@@ -21,7 +21,7 @@ export function PendingTaskList({ tasks }: { readonly tasks: readonly PendingTas
         <li key={key}>
           <Link
             to={to}
-            className="focus-ring flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-muted sm:px-5"
+            className="focus-ring flex items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-warning-soft text-warning-ink">
               <Icon aria-hidden className="size-5" />

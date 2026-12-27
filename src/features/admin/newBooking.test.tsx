@@ -90,7 +90,7 @@ describe('new booking from the panel', () => {
 
     // Free seats and price are in sight before confirming.
     expect(await within(dialog).findByText(/4 lugares libres/)).toHaveTextContent(
-      /15\.000 por lugar/,
+      /15\.000 por persona/,
     )
     const seats = within(dialog).getByLabelText('Lugares')
     await user.clear(seats)
@@ -136,7 +136,7 @@ describe('new booking from the panel', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Cambiar día' }))
     expect(
-      await within(dialog).findByRole('button', { name: 'miércoles 16 de diciembre, sin lugar' }),
+      await within(dialog).findByRole('button', { name: 'miércoles 16 de diciembre, completo' }),
     ).toBeInTheDocument()
   })
 

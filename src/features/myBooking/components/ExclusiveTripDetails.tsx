@@ -3,7 +3,8 @@ import { formatTime, formatWeekdayDate } from '../../../shared/format/dates'
 import { formatMoney } from '../../../shared/format/money'
 import { Card, DetailList } from '../../../shared/ui'
 import type { CustomerExclusiveTrip } from '../../exclusiveTrips'
-import { PaymentPrompt } from '../../payments'
+import { PaymentPrompt, RefundNotice } from '../../payments'
+import { heldPlace } from '../heldPlace'
 import { useChangeBookingStatus } from '../hooks/useMyBooking'
 import type { CustomerBooking } from '../types'
 import { BookingHeader } from './BookingHeader'
@@ -49,7 +50,12 @@ export function ExclusiveTripDetails({ found, trip }: ExclusiveTripDetailsProps)
           ]}
         />
 
-        <PaymentPrompt booking={booking} options={found.paymentOptions} />
+        <PaymentPrompt
+          booking={booking}
+          options={found.paymentOptions}
+          held={heldPlace(found.kind)}
+        />
+        <RefundNotice status={found.paymentStatus} amount={booking.appliedPrice} />
         <CancelBooking
           found={found}
           label="Cancelar viaje"

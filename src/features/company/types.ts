@@ -13,6 +13,10 @@ export interface PublicCompany {
   /** Published contact, as the backend stores it (10 digits); null when there is none. */
   readonly whatsapp: string | null
   readonly email: string | null
+  /** A phrase of the company, for the footer; null: a general text goes instead. */
+  readonly tagline: string | null
+  /** Its own conditions, in plain text with line breaks. */
+  readonly terms: string | null
   /** How long before the departure a confirmed booking can no longer be cancelled by its customer; 0: until it leaves. */
   readonly cancellationNoticeHours: number
   /** How fixed-price bookings can be paid; never empty. */
@@ -25,6 +29,8 @@ export interface PublicCompany {
 export interface PublicOffering {
   readonly code: string
   readonly name: string
+  /** Null while the company did not write one. */
+  readonly description: string | null
   readonly pricingMode: PricingMode
   /** Name of the offering whose departures it uses (parcels), or null if it has its own. */
   readonly travelsWith: string | null

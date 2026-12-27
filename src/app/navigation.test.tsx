@@ -15,10 +15,10 @@ describe('moving between pages', () => {
     // The first page is a normal load: the browser decides the focus.
     expect(screen.getByRole('main')).not.toHaveFocus()
 
-    await user.click(screen.getByRole('link', { name: 'Mi reserva' }))
+    await user.click(screen.getByRole('link', { name: 'Mis reservas' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/mi-reserva'))
-    await waitFor(() => expect(document.title).toBe('Mi reserva · CS viajes y comisiones'))
+    await waitFor(() => expect(document.title).toBe('Mis reservas · CS viajes y comisiones'))
     expect(screen.getByRole('main')).toHaveFocus()
   })
 

@@ -1,3 +1,4 @@
+import { CUSTOMER_STATUS_LABELS } from '../customerStatus'
 import { StatusBadge } from '../../../shared/booking/StatusBadge'
 import type { BookingSummary } from '../../../shared/booking/types'
 import { formatBookingCode } from '../../../shared/format/bookingCode'
@@ -13,7 +14,7 @@ export function BookingHeader({ title, booking }: BookingHeaderProps) {
     <div className="flex flex-col gap-2 border-b border-line pb-4">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
-        <StatusBadge status={booking.status} />
+        <StatusBadge status={booking.status} labels={CUSTOMER_STATUS_LABELS} />
       </div>
       <p className="text-sm text-ink-muted">
         Código de reserva:{' '}

@@ -6,6 +6,7 @@ import {
 } from './ApiError'
 import { API_BASE_PATH } from './config'
 import { CSRF_HEADER_NAME, getCsrfToken, readCsrfToken } from './csrf'
+import { noteServerTime } from './serverClock'
 
 type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -76,6 +77,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     throw new ApiError(NETWORK_ERROR_STATUS, {}, NETWORK_ERROR_MESSAGE)
   }
+
+  noteServerTime(response.headers)
 
   if (!response.ok) {
     const fallback = UNAVAILABLE_STATUSES.has(response.status)

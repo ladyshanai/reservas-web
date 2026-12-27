@@ -19,7 +19,7 @@ export function DirectPayment({ bookingCode, options: { transfer, cash } }: Dire
       {transfer && <TransferDetails details={transfer} />}
       {cash && <CashDetails details={cash} />}
       <p className="text-sm text-ink">La reserva se confirma cuando la empresa registra el pago.</p>
-      <CompanyChat bookingCode={bookingCode} isTransfer={transfer !== null} />
+      <CompanyChat bookingCode={bookingCode} about={transfer ? 'TRANSFER' : 'PAY'} />
     </div>
   )
 }
@@ -59,7 +59,7 @@ interface MethodDetailsProps {
 
 function MethodDetails({ title, instructions, children }: MethodDetailsProps) {
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-3">
+    <div className="flex flex-col gap-2 rounded-lg bg-surface-muted p-3">
       <p className="font-semibold text-ink">{title}</p>
       {children}
       {instructions && (

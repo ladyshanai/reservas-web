@@ -1,6 +1,6 @@
 import { classNames } from '../../../shared/ui/classNames'
 import { companyInitials } from '../companyMark'
-import { safeLogoUrl } from '../hooks/useBrandTheme'
+import { safeImageUrl } from '../hooks/useBrandTheme'
 import type { PublicCompany } from '../types'
 
 type LogoSize = 'sm' | 'md' | 'lg'
@@ -18,7 +18,7 @@ const SIZE_CLASSES: Record<LogoSize, string> = {
 
 /** The company's own logo when it uploaded one; otherwise its initials in its colors. */
 export function CompanyLogo({ company, size = 'md' }: CompanyLogoProps) {
-  const logoUrl = safeLogoUrl(company?.logoUrl)
+  const logoUrl = safeImageUrl(company?.logoUrl)
   if (logoUrl) {
     return (
       <img

@@ -109,6 +109,18 @@ export const profileSchema = z.object({
   secondaryColor: color,
 })
 
+/** Every text of the website is optional: an empty one goes back to the general text. */
+const optionalText = (max: number) => z.string().trim().max(max, `Usá hasta ${max} caracteres`)
+
+export const homeSchema = z.object({ tagline: optionalText(80), terms: optionalText(1000) })
+
+export const descriptionSchema = z.object({
+  // It is read as one paragraph.
+  description: optionalText(200).transform((text) => text.replace(/\s*\n\s*/g, ' ')),
+})
+
+export type HomeFormValues = z.infer<typeof homeSchema>
+export type DescriptionFormValues = z.infer<typeof descriptionSchema>
 export type ProfileFormValues = z.infer<typeof profileSchema>
 export type ContactFormValues = z.infer<typeof contactSchema>
 export type BlockedPeriodValues = z.infer<ReturnType<typeof blockedPeriodSchema>>

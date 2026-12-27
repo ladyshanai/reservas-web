@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { bookingCodeInHash, myBookingPath } from '../../../shared/booking/myBookingLink'
 import { MY_BOOKING_PATH } from '../../../shared/routing/paths'
@@ -11,13 +10,14 @@ import {
   CardHeader,
   PageContainer,
   PageHeader,
+  Spinner,
 } from '../../../shared/ui'
 import { hasReceipt } from '../../receipts'
 import { BookingDetails } from '../components/BookingDetails'
 import { DeviceAccess } from '../components/DeviceAccess'
 import { LookupForm } from '../components/LookupForm'
 import { MyReceipt } from '../components/MyReceipt'
-import { MyBookingsList } from '../components/MyBookingsList'
+import { MyBookingsList, type BookingsTab } from '../components/MyBookingsList'
 import { PublicBookingCard } from '../components/PublicBookingCard'
 import { useBooking, useMyBookings } from '../hooks/useMyBooking'
 
@@ -32,6 +32,17 @@ export function MyBookingPage() {
   const found = useBooking(code)
   const mine = useMyBookings()
   const [justForgot, setJustForgot] = useState(false)
+  // It outlives the details: coming back from them, the list is as it was.
+  const [tab, setTab] = useState<BookingsTab>('UPCOMING')
+  const title = useRef<HTMLHeadingElement>(null)
+  const opened = code !== null && found.data ? code : null
+  const previous = useRef(opened)
+  useEffect(() => {
+    // The list and a booking are the same page for the router: the link that was pressed is gone.
+    if (previous.current === opened) return
+    previous.current = opened
+    title.current?.focus({ preventScroll: true })
+  }, [opened])
 
   const lookUp = (next: string) => {
     setJustForgot(false)
@@ -39,12 +50,15 @@ export function MyBookingPage() {
     if (next === code) void found.refetch()
     else void navigate(myBookingPath(next))
   }
-  const showSearch = () => void navigate(MY_BOOKING_PATH)
 
   if (code && found.data) {
     return (
       <PageContainer>
-        <PageHeader title="Mi reserva" before={<BackLink to="/">Volver al inicio</BackLink>} />
+        <PageHeader
+          titleRef={title}
+          title="Tu reserva"
+          before={<BackLink to={MY_BOOKING_PATH}>Mis reservas</BackLink>}
+        />
         {found.data.access === 'FULL' ? (
           <>
             <BookingDetails found={found.data.booking} />
@@ -55,20 +69,12 @@ export function MyBookingPage() {
               code={found.data.booking.booking.code}
               onForgotten={() => {
                 setJustForgot(true)
-                showSearch()
+                void navigate(MY_BOOKING_PATH)
               }}
-              onAnother={showSearch}
             />
           </>
         ) : (
-          <>
-            <PublicBookingCard key={code} booking={found.data.booking} />
-            <div>
-              <Button variant="secondary" icon={Search} onClick={showSearch}>
-                Ver otra reserva
-              </Button>
-            </div>
-          </>
+          <PublicBookingCard key={code} booking={found.data.booking} />
         )}
       </PageContainer>
     )
@@ -78,15 +84,34 @@ export function MyBookingPage() {
     <PageContainer>
       <PageHeader
         before={<BackLink to="/">Volver al inicio</BackLink>}
-        title="Mi reserva"
-        description="Consultá, pagá o cancelá tu reserva."
+        titleRef={title}
+        title="Mis reservas"
+        description="Consultá, pagá o cancelá tus reservas."
       />
       {justForgot && (
         <Alert tone="success">Listo: esta reserva ya no se puede abrir en este dispositivo.</Alert>
       )}
-      {mine.data && mine.data.length > 0 && <MyBookingsList bookings={mine.data} />}
+      {mine.data ? (
+        <MyBookingsList bookings={mine.data} tab={tab} onTabChange={setTab} />
+      ) : mine.isError ? (
+        <>
+          <Alert tone="error">No pudimos cargar tus reservas. {mine.error.message}</Alert>
+          <Button
+            variant="secondary"
+            isLoading={mine.isFetching}
+            onClick={() => void mine.refetch()}
+          >
+            Probar de nuevo
+          </Button>
+        </>
+      ) : (
+        <Spinner label="Cargando tus reservas…" className="justify-center py-10" />
+      )}
       <Card padding="lg">
-        <CardHeader title="Buscar por código" />
+        <CardHeader
+          title="¿No ves tu reserva?"
+          description="Buscala con el código. Si la hiciste en otro dispositivo, vas a ver solo el estado hasta que ingreses un código de acceso."
+        />
         <LookupForm
           key={code}
           initialCode={code}

@@ -76,7 +76,7 @@ export function TodayDepartures({ date, departures, trips, emptyHint }: TodayDep
         <li key={key}>
           <Link
             to={to}
-            className="focus-ring flex items-center gap-3 px-4 py-3 text-ink transition-colors hover:bg-surface-muted sm:px-5"
+            className="focus-ring flex items-center gap-3 px-4 py-3 text-ink transition-colors hover:bg-canvas sm:px-5"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <span className="flex min-w-0 items-baseline gap-2.5">

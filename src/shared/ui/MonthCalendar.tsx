@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Lock, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   addDays,
@@ -13,10 +13,10 @@ import {
 import { classNames } from './classNames'
 
 /**
- * How a booking calendar paints a day; only "available" days can be chosen. "unavailable" is a
- * coming day without service; "past" days are shown fainter so both are not confused.
+ * How a booking calendar paints a day; only "available" days can be chosen. "closed" is a day off of
+ * the company and "unavailable" a coming day without service; "past" days are shown fainter.
  */
-export type DayStatus = 'available' | 'full' | 'unavailable' | 'past'
+export type DayStatus = 'available' | 'full' | 'closed' | 'unavailable' | 'past'
 
 export interface MonthCalendarProps {
   /** Selected day, "YYYY-MM-DD", or null when none is chosen yet. */
@@ -25,7 +25,7 @@ export interface MonthCalendarProps {
   /** Today, "YYYY-MM-DD": marked in the grid; "Hoy" goes back to it. */
   readonly today: string
   /**
-   * Booking mode: paints each day (green available, red full, grey without service), lets only
+   * Booking mode: paints each day (available, full, closed, without service), lets only
    * available days be chosen, and arrow keys move the focus without choosing.
    * Without it every day can be chosen and arrow keys choose (admin agenda).
    */
@@ -33,7 +33,7 @@ export interface MonthCalendarProps {
   /** First and last months that can be shown ("YYYY-MM-01"). */
   readonly minMonth?: string
   readonly maxMonth?: string
-  /** Tells which month the customer moved to, e.g. to load its days. */
+  /** Tells which month is shown, e.g. to load its days. */
   readonly onMonthChange?: (monthStart: string) => void
   /** Without dayStatus: days before this one cannot be chosen. */
   readonly minDate?: string
@@ -86,21 +86,34 @@ const KEY_STEPS: Record<string, number> = {
 
 const STATUS_LABELS: Record<DayStatus, string> = {
   available: 'disponible',
-  full: 'sin lugar',
+  full: 'completo',
+  closed: 'cerrado',
   unavailable: 'sin servicio',
   past: 'fecha pasada',
 }
 
 /**
- * Each state differs in more than color: available days have a dot and a border, full days are
- * crossed out, past days are fainter than days without service.
+ * Each state differs in more than color: a dot for available days, a cross for full ones, a lock and
+ * stripes for closed ones, nothing for days without service, and past days are fainter.
  */
 const STATUS_STYLES: Record<DayStatus, string> = {
   available:
     'border border-success-line bg-success-soft font-semibold text-success-ink hover:border-success hover:bg-success-line',
-  full: 'cursor-not-allowed border border-danger-line bg-danger-soft text-danger-ink line-through decoration-2',
+  full: 'cursor-not-allowed border border-danger-line bg-danger-soft text-danger-ink',
+  closed: 'day-closed cursor-not-allowed border border-line text-ink',
   unavailable: 'cursor-not-allowed text-ink-muted',
   past: 'cursor-not-allowed text-ink-subtle opacity-70',
+}
+
+const STATUS_ICONS: Partial<Record<DayStatus, LucideIcon>> = { full: X, closed: Lock }
+
+/** Under the number, so the state can be told without the color. */
+function StatusMark({ status }: { readonly status: DayStatus | 'chosen' | undefined }) {
+  if (status === 'available') {
+    return <span aria-hidden className="my-1 size-1 rounded-full bg-success" />
+  }
+  const Icon = status === 'chosen' ? Check : status && STATUS_ICONS[status]
+  return Icon ? <Icon aria-hidden strokeWidth={3} className="size-3" /> : null
 }
 
 const NAV_BUTTON =
@@ -112,6 +125,8 @@ function clampMonth(month: string, minMonth?: string, maxMonth?: string): string
   if (maxMonth && month > maxMonth) return maxMonth
   return month
 }
+
+const CELL = 'px-[0.5px] py-px sm:p-0.5'
 
 /** Today keeps its own mark when it is also the chosen day: an inner frame on the filled day. */
 const SELECTED_TODAY =
@@ -244,10 +259,10 @@ export function MonthCalendar({
         </div>
       </div>
 
-      {/* On phones the grid takes the card's side padding too, so each day stays 44 px wide. */}
+      {/* On phones the grid takes the side padding of its card, so each day stays 44 px wide. */}
       <table
         ref={gridRef}
-        className="-mx-3 w-[calc(100%+1.5rem)] table-fixed border-collapse text-center sm:mx-0 sm:w-full"
+        className="-mx-4 w-[calc(100%+2rem)] table-fixed border-collapse text-center sm:mx-0 sm:w-full"
       >
         <caption className="sr-only">Elegí un día de {formatMonthYear(month)}</caption>
         <thead>
@@ -268,14 +283,14 @@ export function MonthCalendar({
           {weeks.map((week) => (
             <tr key={week.find(Boolean)}>
               {week.map((day, index) => {
-                if (!day) return <td key={`blank-${index}`} className="p-0.5" />
+                if (!day) return <td key={`blank-${index}`} className={CELL} />
                 // In a picker, days before the first allowed one look like past days.
                 const status = dayStatus?.(day) ?? (isChoosable(day) ? undefined : 'past')
                 const mark = dayStatus ? undefined : dayMark?.(day)
                 const isToday = day === today
                 const isSelected = day === value
                 return (
-                  <td key={day} className="p-0.5">
+                  <td key={day} className={CELL}>
                     <button
                       type="button"
                       tabIndex={day === focusable ? 0 : -1}
@@ -312,12 +327,7 @@ export function MonthCalendar({
                           <DayMarkIcon shape={mark.shape} />
                         </span>
                       )}
-                      {status === 'available' && !isSelected && (
-                        <span
-                          aria-hidden
-                          className="absolute bottom-1.5 size-1 rounded-full bg-success"
-                        />
-                      )}
+                      {dayStatus && <StatusMark status={isSelected ? 'chosen' : status} />}
                     </button>
                   </td>
                 )
@@ -332,48 +342,32 @@ export function MonthCalendar({
   )
 }
 
-const LEGEND: readonly {
-  readonly label: string
-  readonly sample: string
-  readonly mark?: 'dot' | 'strike'
-}[] = [
-  {
-    label: 'Disponible',
-    sample: 'border border-success-line bg-success-soft text-success-ink',
-    mark: 'dot',
-  },
-  {
-    label: 'Sin lugar',
-    sample: 'border border-danger-line bg-danger-soft text-danger-ink',
-    mark: 'strike',
-  },
-  { label: 'Sin servicio', sample: 'border border-line bg-surface text-ink-muted' },
-  { label: 'Hoy', sample: 'bg-surface text-ink ring-2 ring-brand ring-inset' },
+const LEGEND: readonly { readonly label: string; readonly status: DayStatus }[] = [
+  { label: 'Disponible', status: 'available' },
+  { label: 'Completo', status: 'full' },
+  { label: 'Cerrado', status: 'closed' },
+  { label: 'Sin servicio', status: 'unavailable' },
 ]
 
 function CalendarLegend() {
   return (
     <ul
-      className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-3 text-sm text-ink-muted"
+      className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3 text-sm text-ink-muted"
       aria-label="Referencias"
     >
-      {LEGEND.map((item) => (
-        <li key={item.label} className="flex items-center gap-2">
+      {LEGEND.map(({ label, status }) => (
+        <li key={label} className="flex items-center gap-2">
           <span
             aria-hidden
             className={classNames(
-              'relative flex size-8 items-center justify-center rounded-md text-xs font-semibold',
-              item.mark === 'dot' && 'pb-1',
-              item.sample,
-              item.mark === 'strike' && 'line-through',
+              'flex size-7 shrink-0 items-center justify-center rounded-md',
+              STATUS_STYLES[status],
+              status === 'unavailable' && 'border border-dashed border-line-strong',
             )}
           >
-            7
-            {item.mark === 'dot' && (
-              <span className="absolute bottom-1 size-1 rounded-full bg-success" />
-            )}
+            <StatusMark status={status} />
           </span>
-          {item.label}
+          {label}
         </li>
       ))}
     </ul>

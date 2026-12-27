@@ -1,7 +1,13 @@
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from '../../../shared/booking/paymentMethods'
-import { RadioGroupField, type RadioGroupFieldProps } from '../../../shared/ui'
+import { OptionCardGroup, type OptionCardGroupProps } from '../../../shared/ui'
 
-export interface PaymentMethodFieldProps extends Omit<RadioGroupFieldProps, 'legend' | 'options'> {
+const DESCRIPTIONS: Record<PaymentMethod, string> = {
+  ONLINE: 'Pagás ahora, con tarjeta o dinero en cuenta.',
+  TRANSFER: 'La empresa confirma la reserva cuando recibe el dinero.',
+  CASH: 'La empresa confirma la reserva cuando le pagás.',
+}
+
+export interface PaymentMethodFieldProps extends Omit<OptionCardGroupProps, 'legend' | 'options'> {
   readonly methods: readonly PaymentMethod[]
 }
 
@@ -9,9 +15,13 @@ export interface PaymentMethodFieldProps extends Omit<RadioGroupFieldProps, 'leg
 export function PaymentMethodField({ methods, ...field }: PaymentMethodFieldProps) {
   if (methods.length < 2) return null
   return (
-    <RadioGroupField
+    <OptionCardGroup
       legend="¿Cómo vas a pagar?"
-      options={methods.map((method) => ({ value: method, label: PAYMENT_METHOD_LABELS[method] }))}
+      options={methods.map((method) => ({
+        value: method,
+        label: PAYMENT_METHOD_LABELS[method],
+        description: DESCRIPTIONS[method],
+      }))}
       {...field}
     />
   )

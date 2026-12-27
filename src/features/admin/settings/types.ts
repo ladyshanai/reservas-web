@@ -37,6 +37,12 @@ export interface CompanyProfile {
   readonly logoUrl: string | null
 }
 
+/** What the company says at the bottom of its website; null: a general text. */
+export interface CompanyHome {
+  readonly tagline: string | null
+  readonly terms: string | null
+}
+
 export interface CompanyProfileValues {
   readonly name: string
   readonly primaryColor: string

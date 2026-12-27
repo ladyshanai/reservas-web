@@ -1,16 +1,19 @@
 import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
+import { buttonClasses } from './buttonStyles'
 
 export interface CopyButtonProps {
   readonly text: string
   /** What is copied, for the name of the button: "alias" → "Copiar alias". */
   readonly what: string
+  /** With the word "Copiar", where copying is one of the main actions. */
+  readonly isLabelled?: boolean
 }
 
 type Result = 'COPIED' | 'FAILED'
 
 /** Copies a short text and says so. If the browser does not let it, the text is still there to select. */
-export function CopyButton({ text, what }: CopyButtonProps) {
+export function CopyButton({ text, what, isLabelled = false }: CopyButtonProps) {
   const [result, setResult] = useState<Result | null>(null)
   const Icon = result === 'COPIED' ? Check : Copy
 
@@ -28,9 +31,14 @@ export function CopyButton({ text, what }: CopyButtonProps) {
         type="button"
         onClick={copy}
         aria-label={`Copiar ${what}`}
-        className="focus-ring inline-flex size-11 items-center justify-center rounded-lg text-brand transition-colors hover:text-brand-hover"
+        className={
+          isLabelled
+            ? buttonClasses({ variant: 'secondary' })
+            : 'focus-ring inline-flex size-11 items-center justify-center rounded-lg text-brand transition-colors hover:text-brand-hover'
+        }
       >
         <Icon aria-hidden className="size-5" />
+        {isLabelled && 'Copiar'}
       </button>
       <span role="status" className="text-sm text-ink empty:hidden">
         {result === 'COPIED' && 'Copiado'}

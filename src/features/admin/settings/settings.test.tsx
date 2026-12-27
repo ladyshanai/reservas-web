@@ -286,7 +286,7 @@ describe('rates', () => {
     ).toEqual(['Programado', 'Vigente'])
     await user.click(within(history).getByRole('button', { name: 'Cerrar' }))
 
-    await user.type(screen.getByLabelText('Precio por lugar'), '40.000,50')
+    await user.type(screen.getByLabelText('Precio por persona'), '40.000,50')
     await user.clear(screen.getByLabelText('Vale desde'))
     await user.type(screen.getByLabelText('Vale desde'), '01/06/2099')
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
@@ -340,7 +340,7 @@ describe('rates', () => {
     expect(within(price).getByText(/30\.000/)).toBeInTheDocument()
     expect(within(price).getByText('Usa el precio de todos los recorridos')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Precio por lugar'), '20000')
+    await user.type(screen.getByLabelText('Precio por persona'), '20000')
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
     await waitFor(() => expect(sentBody).toMatchObject({ routeId: 1, amount: 20000 }))
   })
@@ -373,7 +373,7 @@ describe('rates', () => {
     await user.click(within(services).getByRole('button', { name: 'Viaje exclusivo' }))
 
     expect(await screen.findByText(/90\.000/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Precio por viaje')).toBeInTheDocument()
+    expect(screen.getByLabelText('Precio por vehículo')).toBeInTheDocument()
   })
 
   it('loads the base price of a parcel size', async () => {
@@ -745,7 +745,7 @@ describe('contact', () => {
   it('shows nothing to visitors when there is no contact', async () => {
     renderApp('/')
 
-    expect(await screen.findByText(`Reservas online de ${company.name}.`)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: company.name })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /WhatsApp/ })).not.toBeInTheDocument()
   })
 })

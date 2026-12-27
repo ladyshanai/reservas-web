@@ -59,7 +59,7 @@ export function NewBookingResult({ created, onShowDay, onAnother }: NewBookingRe
       )}
       <p className="text-sm text-ink-muted">
         Para que vea la reserva y cómo pagarla, dale acceso ahora: le dictás un código y entra desde
-        «Mi reserva». Si te paga a vos, registrá el cobro desde la lista.
+        «Mis reservas». Si te paga a vos, registrá el cobro desde la lista.
       </p>
       <div>
         <AccessCodeButton

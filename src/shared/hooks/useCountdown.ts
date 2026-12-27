@@ -8,11 +8,11 @@ const SECOND_MS = 1_000
  *
  * @param clockOffsetMs how far ahead the server's clock is from the one of this device
  */
-export function useCountdown(deadline: string, onFinish: () => void, clockOffsetMs = 0): number {
+export function useCountdown(deadline: string, onFinish?: () => void, clockOffsetMs = 0): number {
   const [now, setNow] = useState(() => Date.now())
   const end = Date.parse(deadline) - clockOffsetMs
   // The timer is not restarted when the page renders again with another function.
-  const finish = useEffectEvent(onFinish)
+  const finish = useEffectEvent(() => onFinish?.())
 
   useEffect(() => {
     // The time is read from the clock on every tick: a phone that slept shows the right one when it wakes up.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isReadablePrimary, readableTextOn, readableTone, safeColor } from './brandColors'
-import { safeLogoUrl } from './hooks/useBrandTheme'
+import { safeImageUrl } from './hooks/useBrandTheme'
 
 describe('brand theme guards', () => {
   it.each(['#0548B0', '#fde718'])('accepts color %s', (color) => {
@@ -15,7 +15,7 @@ describe('brand theme guards', () => {
   )
 
   it.each(['https://cdn.example.com/logo.png', '/logo.svg'])('accepts logo %s', (url) => {
-    expect(safeLogoUrl(url)).toBe(url)
+    expect(safeImageUrl(url)).toBe(url)
   })
 
   it.each([
@@ -24,7 +24,7 @@ describe('brand theme guards', () => {
     'http://x.com/l.png',
     '//evil.com/l.png',
   ])('rejects logo %s', (url) => {
-    expect(safeLogoUrl(url)).toBeNull()
+    expect(safeImageUrl(url)).toBeNull()
   })
 
   it.each([

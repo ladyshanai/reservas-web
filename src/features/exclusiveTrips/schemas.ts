@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import type { PaymentMethod } from '../../shared/booking/paymentMethods'
-import { customerSchema } from '../../shared/forms/customer'
+import { customerSchema, EMPTY_CUSTOMER } from '../../shared/forms/customer'
 import { optionalFlightCode, requiredText } from '../../shared/forms/fieldRules'
 import { paymentMethodRule } from '../payments'
+import type { TripRoute } from './types'
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 
@@ -22,7 +23,12 @@ export function exclusiveTripSchema(
       .number({ error: 'Indicá la cantidad de pasajeros' })
       .int('Indicá un número entero')
       .min(1, 'Debe viajar al menos 1 pasajero')
-      .max(maxPassengers, `Pueden viajar hasta ${maxPassengers} pasajeros`),
+      .max(
+        maxPassengers,
+        maxPassengers === 1
+          ? 'Puede viajar 1 pasajero'
+          : `Pueden viajar hasta ${maxPassengers} pasajeros`,
+      ),
     originAddress: requiredText('La dirección de origen es obligatoria', 200),
     destinationAddress: requiredText('La dirección de destino es obligatoria', 200),
     flightCode: optionalFlightCode,
@@ -32,3 +38,16 @@ export function exclusiveTripSchema(
 }
 
 export type ExclusiveTripFormValues = z.input<ReturnType<typeof exclusiveTripSchema>>
+
+export function emptyTrip(routes: readonly TripRoute[]): ExclusiveTripFormValues {
+  return {
+    // With a single route there is nothing to choose.
+    routeId: routes.length === 1 ? String(routes[0].id) : '',
+    requestedTime: '',
+    passengers: 1,
+    originAddress: '',
+    destinationAddress: '',
+    flightCode: '',
+    customer: EMPTY_CUSTOMER,
+  }
+}

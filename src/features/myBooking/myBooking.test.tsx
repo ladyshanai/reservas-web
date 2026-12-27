@@ -5,19 +5,20 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { anonymous, company, csrfHandler, problem } from '../../test/handlers'
 import {
   bookingSummary,
-  optionsOf,
   calendarDays,
+  chooseDay,
   CODE,
   created,
   customerParcel,
   customerTrip,
   freezeToday,
-  openDay,
+  nextStep,
+  optionsOf,
   PUBLIC,
 } from '../../test/publicApi'
 import { renderApp } from '../../test/renderApp'
 import { server } from '../../test/server'
-import type { CustomerBooking } from './types'
+import type { CustomerBooking, MyBooking } from './types'
 
 const NOT_FOUND = 'No encontramos una reserva con ese código.'
 
@@ -71,6 +72,26 @@ const PUBLIC_VIEW = {
   status: 'PENDING_PAYMENT',
 }
 
+function listed(changes: Partial<MyBooking> = {}): MyBooking {
+  return {
+    code: CODE,
+    offeringName: 'Puerta a puerta',
+    date: '2026-12-14',
+    status: 'CONFIRMED',
+    time: '03:00:00',
+    route: 'Rojas a Capital',
+    price: 30000,
+    paymentDueAt: null,
+    paymentStatus: 'APPROVED',
+    upcoming: true,
+    ...changes,
+  }
+}
+
+function lists(...bookings: MyBooking[]) {
+  return http.get(`${PUBLIC}/bookings`, () => HttpResponse.json(bookings))
+}
+
 const noBookings = http.get(`${PUBLIC}/bookings`, () => HttpResponse.json([]))
 
 /** This browser may manage the booking: it gets whatever `current` returns at that moment. */
@@ -113,15 +134,16 @@ describe('looking up a booking', () => {
 
   it('lists the bookings of this device, which open without typing the code', async () => {
     server.use(
-      http.get(`${PUBLIC}/bookings`, () => HttpResponse.json([PUBLIC_VIEW])),
+      lists(listed()),
       opensHere(() => doorToDoor()),
     )
     const user = userEvent.setup()
     renderApp('/mi-reserva')
 
-    await user.click(await screen.findByRole('link', { name: /Puerta a puerta.*33YM ZCEX/ }))
+    await user.click(await screen.findByRole('link', { name: /Ver detalle.*Puerta a puerta/ }))
 
-    expect(await screen.findByRole('article', { name: 'Puerta a puerta' })).toBeInTheDocument()
+    expect(await screen.findByText(/San Martín 123 → Aeroparque/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Tu reserva' })).toHaveFocus()
   })
 
   it('shows why a code was not found, and asks again on retry', async () => {
@@ -210,12 +232,15 @@ describe('looking up a booking', () => {
     freezeToday()
     const { router } = renderApp('/viaje-exclusivo')
 
-    await openDay(user, 'martes 15 de diciembre')
-    await user.type(screen.getByLabelText('Horario deseado'), '08:30')
+    await chooseDay(user, 'martes 15 de diciembre')
+    await user.type(await screen.findByLabelText('Horario deseado'), '08:30')
+    await nextStep(user, 'Origen, destino y pasajeros')
     await user.type(screen.getByLabelText('Dirección de origen'), 'San Martín 123')
     await user.type(screen.getByLabelText('Dirección de destino'), 'Ezeiza')
+    await nextStep(user, 'Tus datos')
     await user.type(screen.getByLabelText('Nombre y apellido'), 'Ana Pérez')
     await user.type(screen.getByLabelText('Teléfono'), '2474 55-1234')
+    await nextStep(user, 'Revisá tu viaje')
     await user.click(screen.getByRole('button', { name: 'Reservar y pagar' }))
     await user.click(await screen.findByRole('link', { name: 'Ver mi reserva' }))
 
@@ -231,14 +256,143 @@ describe('looking up a booking', () => {
     expect(router.state.location.pathname).toBe('/mi-reserva')
   })
 
-  it('offers "Mi reserva" in the header of the public pages', async () => {
+  it('offers "Mis reservas" in the header of the public pages', async () => {
     server.use(anonymous)
     renderApp('/')
 
-    expect(await screen.findByRole('link', { name: 'Mi reserva' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Mis reservas' })).toHaveAttribute(
       'href',
       '/mi-reserva',
     )
+  })
+})
+
+describe('the bookings of this device', () => {
+  const soon = () => new Date(Date.now() + 30 * 60_000).toISOString()
+  const card = (name: string) => within(screen.getByRole('article', { name }))
+
+  it('puts first what comes next, with the action each one waits for', async () => {
+    server.use(
+      lists(
+        listed({ code: 'AAAAAAA2', offeringName: 'Viaje exclusivo', date: '2026-12-20' }),
+        listed({
+          code: 'AAAAAAA3',
+          offeringName: 'Paquetería',
+          date: '2026-12-16',
+          status: 'QUOTED',
+          price: 7500,
+          paymentStatus: null,
+        }),
+        listed({ status: 'PENDING_PAYMENT', paymentDueAt: soon(), paymentStatus: 'PENDING' }),
+      ),
+    )
+    renderApp('/mi-reserva')
+
+    expect(await screen.findByRole('button', { name: 'Próximas 3' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getAllByRole('heading', { level: 3 }).map((title) => title.textContent)).toEqual([
+      'Puerta a puerta',
+      'Paquetería',
+      'Viaje exclusivo',
+    ])
+
+    const trip = card('Puerta a puerta')
+    expect(trip.getByText('Falta pagar')).toBeInTheDocument()
+    expect(trip.getByText('Lunes 14 de diciembre, 03:00 h')).toBeInTheDocument()
+    expect(trip.getByText('Rojas a Capital')).toBeInTheDocument()
+    expect(trip.getByText(/30\.000 · pagá antes de las \d\d:\d\d/)).toBeInTheDocument()
+    expect(trip.getByRole('link', { name: /^Pagar/ })).toHaveAttribute(
+      'href',
+      `/mi-reserva#codigo=${CODE}`,
+    )
+    expect(trip.queryByRole('button', { name: 'Ver comprobante' })).not.toBeInTheDocument()
+
+    const parcel = card('Paquetería')
+    expect(parcel.getByText('Tenés un precio')).toBeInTheDocument()
+    expect(parcel.getByText(/Precio de la empresa: \$\s?7\.500/)).toBeInTheDocument()
+    expect(parcel.getByRole('link', { name: /^Ver y responder/ })).toBeInTheDocument()
+
+    const exclusive = card('Viaje exclusivo')
+    expect(exclusive.getByText(/· pagado/)).toBeInTheDocument()
+    expect(exclusive.getByRole('button', { name: 'Ver comprobante' })).toBeInTheDocument()
+  })
+
+  it('keeps the history apart, without offering to pay, and comes back to it', async () => {
+    server.use(
+      lists(
+        listed({ status: 'CANCELLED', paymentStatus: 'REFUNDED', upcoming: false }),
+        listed({
+          code: 'AAAAAAA2',
+          offeringName: 'Viaje exclusivo',
+          status: 'EXPIRED',
+          paymentStatus: 'EXPIRED',
+          upcoming: false,
+        }),
+      ),
+      opensHere(() => doorToDoor({ status: 'CANCELLED' })),
+    )
+    const user = userEvent.setup()
+    renderApp('/mi-reserva')
+
+    expect(await screen.findByText('No tenés reservas próximas')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Historial 2' }))
+
+    expect(card('Puerta a puerta').getByText(/· devuelto/)).toBeInTheDocument()
+    expect(card('Viaje exclusivo').getByText('Vencida')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Pagar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver comprobante' })).not.toBeInTheDocument()
+
+    await user.click(card('Puerta a puerta').getByRole('link', { name: /^Ver detalle/ }))
+    await screen.findByRole('heading', { name: 'Tu reserva' })
+    await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'Mis reservas' }))
+    expect(await screen.findByRole('button', { name: 'Historial 2' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('does not offer to pay once the time is over', async () => {
+    server.use(
+      lists(
+        listed({
+          status: 'PENDING_PAYMENT',
+          paymentDueAt: '2020-01-01T00:00:00Z',
+          paymentStatus: 'PENDING',
+        }),
+      ),
+    )
+    renderApp('/mi-reserva')
+
+    expect(await screen.findByText(/verificando el pago/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Pagar/ })).not.toBeInTheDocument()
+  })
+
+  it('says what to do when there is none', async () => {
+    server.use(noBookings)
+    renderApp('/mi-reserva')
+
+    expect(await screen.findByText('No hay reservas en este dispositivo')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Hacer una reserva' })).toHaveAttribute('href', '/')
+    expect(screen.getByLabelText('Código de reserva')).toBeInTheDocument()
+  })
+
+  it('can try again if the list does not load, and still search', async () => {
+    let fails = true
+    server.use(
+      http.get(`${PUBLIC}/bookings`, () =>
+        fails ? problem(403, 'Falló.') : HttpResponse.json([listed()]),
+      ),
+    )
+    const user = userEvent.setup()
+    renderApp('/mi-reserva')
+
+    expect(await screen.findByText(/No pudimos cargar tus reservas/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Código de reserva')).toBeInTheDocument()
+    fails = false
+    await user.click(screen.getByRole('button', { name: 'Probar de nuevo' }))
+    expect(await screen.findByRole('article', { name: 'Puerta a puerta' })).toBeInTheDocument()
   })
 })
 
@@ -292,6 +446,35 @@ describe('acting on a booking', () => {
 
     await waitFor(() => expect(within(card).getByText('Confirmada')).toBeInTheDocument())
     expect(sentBody).toEqual({ status: 'CONFIRMED' })
+    expect(within(card).getByText('Confirmado').closest('li')).toHaveAttribute(
+      'aria-current',
+      'step',
+    )
+  })
+
+  it('asks before rejecting a price, which cannot be undone', async () => {
+    const sent: unknown[] = []
+    let current = withParcel(customerParcel({ status: 'QUOTED', quotedPrice: 5000 }))
+    server.use(
+      csrfHandler,
+      noBookings,
+      opensHere(() => current),
+      http.patch(`${PUBLIC}/bookings/${CODE}`, async ({ request }) => {
+        sent.push(await request.json())
+        current = withParcel(customerParcel({ status: 'REJECTED', quotedPrice: 5000 }))
+        return HttpResponse.json(current)
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp(`/mi-reserva#codigo=${CODE}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
+    expect(sent).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Sí, rechazar' }))
+
+    expect(await screen.findByText('Rechazada')).toBeInTheDocument()
+    expect(sent).toEqual([{ status: 'REJECTED' }])
+    expect(screen.queryByText('Seguimiento')).not.toBeInTheDocument()
   })
 
   it('uploads parcel photos one by one, in order', async () => {
@@ -374,7 +557,9 @@ describe('acting on a booking', () => {
     renderApp('/mi-reserva')
 
     await lookUp(user)
-    await user.click(await screen.findByRole('button', { name: 'Ver otra reserva' }))
+    await user.click(
+      await within(screen.getByRole('main')).findByRole('link', { name: 'Mis reservas' }),
+    )
 
     expect(await screen.findByRole('button', { name: 'Buscar reserva' })).toBeInTheDocument()
   })
@@ -403,7 +588,7 @@ describe('a booking this browser has no access to', () => {
     renderApp(`/mi-reserva#codigo=${CODE}`)
 
     const card = await screen.findByRole('article', { name: 'Reserva 33YM ZCEX' })
-    expect(within(card).getByText('Pago pendiente')).toBeInTheDocument()
+    expect(within(card).getByText('Falta pagar')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Cancelar|Pagar|otro dispositivo/ })).toBeNull()
 
     await user.click(within(card).getByRole('button', { name: 'Entrar a mi reserva' }))

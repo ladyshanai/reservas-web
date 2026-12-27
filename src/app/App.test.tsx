@@ -11,7 +11,7 @@ describe('App', () => {
     render(<App />)
 
     expect(
-      await screen.findByRole('heading', { name: 'Bienvenido a CS viajes y comisiones' }),
+      await screen.findByRole('heading', { name: '¿Qué necesitás hacer?' }),
     ).toBeInTheDocument()
   })
 })

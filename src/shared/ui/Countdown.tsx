@@ -4,7 +4,7 @@ export interface CountdownProps {
   readonly label: string
   /** ISO instant, as the backend sends it. */
   readonly deadline: string
-  readonly onFinish: () => void
+  readonly onFinish?: () => void
   readonly clockOffsetMs?: number
 }
 

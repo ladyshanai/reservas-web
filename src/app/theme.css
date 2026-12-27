@@ -9,9 +9,9 @@
  *   the hover, active and soft shades are derived from --color-brand, so they follow.
  * - Neutrals and states: the same for every company.
  *
- * Contrast (WCAG 2.2 AA), checked: ink and ink-muted on surface and canvas >= 4.5:1;
- * ink-muted is not used on surface-muted (4.3:1). *-ink colors are the ones for text on white or
- * on their *-soft background; success and warning themselves are for icons and borders only.
+ * Contrast (WCAG 2.2 AA), checked: ink and ink-muted on surface, canvas and surface-muted >= 4.5:1.
+ * *-ink colors are the ones for text on white or
+ * on their *-soft background; warning itself is for icons and borders only.
  * line-strong (inputs) is >= 3:1 on white. ink-subtle is decorative or disabled only.
  *
  * Radii: controls rounded-lg (12 px), cards rounded-xl (16 px), dialogs rounded-2xl (20 px).
@@ -38,7 +38,7 @@
   --color-surface-muted: #f1f5f9;
   --color-surface-inverse: #0f172a;
   --color-ink: #0f172a;
-  --color-ink-muted: #64748b;
+  --color-ink-muted: #475569;
   --color-ink-subtle: #94a3b8;
   --color-ink-inverse: #f8fafc;
   --color-ink-inverse-muted: #cbd5e1;
@@ -47,7 +47,7 @@
   --color-overlay: rgb(15 23 42 / 0.5);
 
   /* States */
-  --color-success: #059669;
+  --color-success: #15803d;
   --color-success-ink: #047857;
   --color-success-soft: #ecfdf5;
   --color-success-line: #a7f3d0;
@@ -103,4 +103,13 @@
     outline: 2px solid var(--color-white);
     outline-offset: 2px;
   }
+}
+
+/* A closed day of the booking calendar: stripes, so it does not depend on the color. */
+@utility day-closed {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-muted) 0 4px,
+    var(--color-line) 4px 5px
+  );
 }

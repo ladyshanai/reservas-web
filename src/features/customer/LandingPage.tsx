@@ -1,94 +1,102 @@
-import { CalendarCheck, ClipboardList, Ticket } from 'lucide-react'
-import { Link } from 'react-router'
+import type { ReactNode } from 'react'
 import { MY_BOOKING_PATH } from '../../shared/routing/paths'
-import { useCompany } from '../company'
-import { Alert, PageContainer, Skeleton, Spinner } from '../../shared/ui'
+import { ButtonLink, Skeleton } from '../../shared/ui'
+import { classNames } from '../../shared/ui/classNames'
+import { CompanyUnavailable, useCompany, type PublicCompany } from '../company'
+import { HelpSection } from './components/HelpSection'
+import { HowToBook } from './components/HowToBook'
 import { OfferingCard } from './components/OfferingCard'
+import { TrustList } from './components/TrustList'
+import { serviceDays } from './scheduleSummary'
 
-/** How booking works, in the same order as the booking pages. */
-const HOW_IT_WORKS = [
-  { icon: CalendarCheck, title: 'Elegí el día', text: 'Mirá en el calendario qué días hay lugar.' },
-  { icon: ClipboardList, title: 'Completá tus datos', text: 'Sin crear una cuenta ni contraseña.' },
-  { icon: Ticket, title: 'Recibí tu código', text: 'Con él consultás o cancelás tu reserva.' },
-] as const
-
-/** Home page of the public layer: the company's services and how to book them. */
+/** Home page of the public layer: one question, and a card for each thing that can be booked. */
 export function LandingPage() {
-  const { data: company, isPending, isError } = useCompany()
-  const isTakingBookings = company?.offerings.length !== 0
+  const { data: company, isPending, refetch } = useCompany()
+  if (isPending) return <LoadingHome />
+  if (!company) return <CompanyUnavailable onRetry={() => void refetch()} />
+  if (company.offerings.length === 0) return <ClosedHome company={company} />
+  return <Home company={company} />
+}
+
+function Home({ company }: { readonly company: PublicCompany }) {
+  const { offerings } = company
   return (
-    <PageContainer width="wide">
-      <section className="flex flex-col gap-3 text-center sm:py-4">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          {company ? `Bienvenido a ${company.name}` : 'Bienvenido'}
-        </h1>
-        <p className="mx-auto max-w-xl text-lg text-ink-muted text-pretty">
-          {isTakingBookings
-            ? 'Elegí un servicio y reservá en un minuto, sin crear una cuenta.'
-            : 'Por el momento no estamos tomando reservas nuevas.'}
-        </p>
-        <p className="text-sm text-ink-muted">
-          ¿Ya reservaste?{' '}
-          <Link
-            to={MY_BOOKING_PATH}
-            className="focus-ring rounded font-semibold text-brand underline underline-offset-4 hover:text-brand-hover"
-          >
-            Consultá tu reserva
-          </Link>
-        </p>
-      </section>
-
-      {isPending && (
-        <div className="flex flex-col gap-4">
-          <Spinner label="Cargando servicios…" />
-          <div className="grid gap-4 md:grid-cols-3">
-            {[0, 1, 2].map((index) => (
-              <Skeleton key={index} className="h-56 rounded-xl" />
-            ))}
-          </div>
-        </div>
-      )}
-      {isError && (
-        <Alert tone="error">No pudimos cargar los servicios. Probá de nuevo en unos minutos.</Alert>
-      )}
-      {company && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {company.offerings.map((offering) => (
-            <OfferingCard key={offering.code} offering={offering} />
+    <div className="flex flex-col gap-6 md:gap-8">
+      <ServiceChoice>
+        <CardGrid count={offerings.length}>
+          {offerings.map((offering) => (
+            <OfferingCard
+              key={offering.code}
+              offering={offering}
+              days={serviceDays(offering, offerings)}
+            />
           ))}
-        </div>
-      )}
-
-      {isTakingBookings && <HowItWorks />}
-    </PageContainer>
+        </CardGrid>
+      </ServiceChoice>
+      <TrustList company={company} />
+      <HowToBook />
+      <HelpSection whatsapp={company.whatsapp} />
+    </div>
   )
 }
 
-function HowItWorks() {
+/** The same title and places as the page, so that nothing moves when the services arrive. */
+function LoadingHome() {
   return (
-    <section aria-labelledby="how-it-works" className="flex flex-col gap-4 pt-4">
-      <h2 id="how-it-works" className="text-center text-lg font-semibold tracking-tight">
-        ¿Cómo funciona?
-      </h2>
-      <ol className="grid gap-4 sm:grid-cols-3">
-        {HOW_IT_WORKS.map(({ icon: Icon, title, text }, index) => (
-          <li
-            key={title}
-            className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-accent text-on-accent">
-              <Icon aria-hidden className="size-5" />
-            </span>
-            <div className="flex flex-col gap-0.5">
-              <p className="font-semibold">
-                <span className="sr-only">Paso {index + 1}: </span>
-                {title}
-              </p>
-              <p className="text-sm text-ink-muted">{text}</p>
-            </div>
-          </li>
+    <ServiceChoice>
+      <p role="status" className="sr-only">
+        Cargando servicios…
+      </p>
+      <CardGrid count={3}>
+        {[0, 1, 2].map((index) => (
+          <Skeleton key={index} className="h-52 rounded-xl lg:h-88" />
         ))}
-      </ol>
-    </section>
+      </CardGrid>
+    </ServiceChoice>
+  )
+}
+
+function ClosedHome({ company }: { readonly company: PublicCompany }) {
+  return (
+    <div className="flex flex-col gap-6 md:gap-8">
+      <div className="flex flex-col gap-4">
+        <h1 className={TITLE_CLASSES}>Reservas online de {company.name}</h1>
+        <p className="text-lg text-ink-muted">Por el momento no estamos tomando reservas nuevas.</p>
+        <ButtonLink to={MY_BOOKING_PATH} size="lg" className="self-start">
+          Consultá tu reserva
+        </ButtonLink>
+      </div>
+      <HelpSection whatsapp={company.whatsapp} />
+    </div>
+  )
+}
+
+const TITLE_CLASSES = 'text-2xl font-bold tracking-tight wrap-anywhere text-balance md:text-4xl'
+
+function ServiceChoice({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className={TITLE_CLASSES}>¿Qué necesitás hacer?</h1>
+        <p className="text-ink-muted md:text-lg">Elegí un servicio para comenzar tu reserva.</p>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** One below the other until three fit side by side; a company with fewer services gets wider cards. */
+function CardGrid({ count, children }: { readonly count: number; readonly children: ReactNode }) {
+  return (
+    <div
+      className={classNames(
+        'grid gap-2.5 md:gap-4 lg:gap-5',
+        count === 1 && 'lg:max-w-xl',
+        count === 2 && 'lg:grid-cols-2',
+        count > 2 && 'lg:grid-cols-3',
+      )}
+    >
+      {children}
+    </div>
   )
 }

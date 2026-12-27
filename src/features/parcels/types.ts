@@ -1,5 +1,11 @@
 import type { BookingStatus } from '../../shared/booking/bookingStatus'
 import type { NewCustomer } from '../../shared/booking/types'
+import type { Departure } from '../catalog'
+
+/** A departure that carries parcels. takesParcels: false when the company closed it to new ones. */
+export interface ParcelSlot extends Departure {
+  readonly takesParcels: boolean
+}
 
 /** SHIPMENT: the customer sends something. PICKUP: the company collects it for the customer. */
 export type ParcelType = 'SHIPMENT' | 'PICKUP'

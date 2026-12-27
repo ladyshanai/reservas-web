@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { whatsappUrl } from '../../../shared/format/phone'
 import { Alert, Button } from '../../../shared/ui'
 import { buttonClasses } from '../../../shared/ui/buttonStyles'
-import { useObjectUrl } from '../hooks/useObjectUrl'
+import { classNames } from '../../../shared/ui/classNames'
+import { useObjectUrl } from '../../../shared/hooks/useObjectUrl'
 import type { ReceiptImage } from '../hooks/useReceipt'
 import { describeReceipt } from '../receipt'
 import { canShareFile, shareFile, whatsappMessageUrl } from '../share'
@@ -29,7 +30,7 @@ export function ReceiptPreview({ receipt, file, customerPhone }: ReceiptPreviewP
     shareFile(file, receipt.message).catch(() =>
       setNotice({
         tone: 'error',
-        text: 'No pudimos abrir el menú para compartir. Descargá la imagen y mandala desde ahí.',
+        text: 'No pudimos abrir el menú para compartir. Guardá el comprobante y mandalo desde ahí.',
       }),
     )
   }
@@ -55,22 +56,22 @@ export function ReceiptPreview({ receipt, file, customerPhone }: ReceiptPreviewP
         {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        {canShare && (
-          <Button fullWidth icon={Share2} onClick={share}>
-            Compartir
-          </Button>
-        )}
         <a
           href={imageUrl}
           download={receipt.fileName}
-          className={buttonClasses({
-            variant: canShare ? 'secondary' : 'primary',
-            fullWidth: true,
-          })}
+          className={classNames(
+            buttonClasses({ variant: 'primary', fullWidth: true }),
+            'sm:col-span-2',
+          )}
         >
           <Download aria-hidden className="size-4 shrink-0" />
-          Descargar imagen
+          Guardar comprobante
         </a>
+        {canShare && (
+          <Button variant="secondary" fullWidth icon={Share2} onClick={share}>
+            Compartir
+          </Button>
+        )}
         <a
           href={whatsappMessageUrl(receipt.message, customerPhone)}
           target="_blank"

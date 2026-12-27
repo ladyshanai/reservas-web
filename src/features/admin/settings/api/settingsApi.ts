@@ -10,6 +10,7 @@ import type {
   BlockedPeriod,
   CompanyBookingRules,
   CompanyContact,
+  CompanyHome,
   CompanyProfile,
   CompanyProfileValues,
   DayOfWeek,
@@ -40,6 +41,14 @@ export function changeDepartures(offeringId: number, shared: boolean): Promise<A
   return apiRequest<AdminOffering>(`${BASE}/offerings/${offeringId}/departures`, {
     method: 'PUT',
     body: { shared },
+  })
+}
+
+/** What the website says about it; empty goes back to the general text. */
+export function describeOffering(offeringId: number, description: string): Promise<AdminOffering> {
+  return apiRequest<AdminOffering>(`${BASE}/offerings/${offeringId}/description`, {
+    method: 'PUT',
+    body: { description },
   })
 }
 
@@ -166,6 +175,20 @@ export function uploadLogo(file: File): Promise<CompanyProfile> {
 
 export function removeLogo(): Promise<CompanyProfile> {
   return apiRequest<CompanyProfile>(`${BASE}/company/logo`, { method: 'DELETE' })
+}
+
+// ---------------------------------------------------------------- texts of the website
+
+export function getCompanyHome(signal?: AbortSignal): Promise<CompanyHome> {
+  return apiRequest<CompanyHome>(`${BASE}/company/home`, { signal })
+}
+
+/** Replaces both; an empty one goes back to the general text. */
+export function updateCompanyHome(texts: {
+  readonly tagline: string
+  readonly terms: string
+}): Promise<CompanyHome> {
+  return apiRequest<CompanyHome>(`${BASE}/company/home`, { method: 'PUT', body: texts })
 }
 
 // ---------------------------------------------------------------- contact

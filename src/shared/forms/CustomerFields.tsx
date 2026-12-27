@@ -26,6 +26,8 @@ export interface CustomerFieldsProps<T extends WithCustomer> {
   readonly register: UseFormRegister<T>
   readonly errors: FieldErrors<WithCustomer>
   readonly bookedBy?: BookedBy
+  /** When the page title already says whose data it is. */
+  readonly isTitleHidden?: boolean
   /** Messages the company sends; it asks for one only if there is something to choose. */
   readonly channels: readonly ContactChannel[]
 }
@@ -35,6 +37,7 @@ export function CustomerFields<T extends WithCustomer>({
   register,
   errors,
   bookedBy = 'CUSTOMER',
+  isTitleHidden = false,
   channels,
 }: CustomerFieldsProps<T>) {
   // Every form that uses this component has the same "customer" shape.
@@ -43,7 +46,7 @@ export function CustomerFields<T extends WithCustomer>({
   // The browser would fill in the data of whoever is typing, not the customer's.
   const autoComplete = (field: string) => (bookedBy === 'CUSTOMER' ? field : 'off')
   return (
-    <FormSection title={texts.title}>
+    <FormSection title={isTitleHidden ? undefined : texts.title}>
       <TextField
         label="Nombre y apellido"
         autoComplete={autoComplete('name')}

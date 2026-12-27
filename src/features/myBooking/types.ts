@@ -30,6 +30,19 @@ export interface CustomerBooking {
   readonly cancellation: CancellationNotice | null
 }
 
+/** A booking in the list of this browser: what its card shows. */
+export interface MyBooking extends PublicBooking {
+  readonly time: string
+  readonly route: string | null
+  /** Null: the company has not set it yet. */
+  readonly price: number | null
+  /** ISO instant until when it waits for its payment, or null. */
+  readonly paymentDueAt: string | null
+  readonly paymentStatus: PaymentStatus | null
+  /** Still going on, by the calendar of the company. The others are history. */
+  readonly upcoming: boolean
+}
+
 /** Until when a customer can cancel a booking once it is confirmed. */
 export interface CancellationNotice {
   /** Plain date and time of the company, with no time zone: "2026-12-13T03:00:00". */

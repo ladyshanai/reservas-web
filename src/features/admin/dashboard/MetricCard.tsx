@@ -16,7 +16,7 @@ export function MetricCard({ icon: Icon, label, value, period, to }: MetricCardP
   return (
     <Link
       to={to}
-      className="focus-ring flex h-full flex-col gap-2 rounded-xl border border-line bg-surface p-4 shadow-xs transition-colors hover:border-line-strong hover:bg-surface-muted"
+      className="focus-ring flex h-full flex-col gap-2 rounded-xl border border-line bg-surface p-4 shadow-xs transition-colors hover:border-line-strong hover:bg-canvas"
     >
       <span className="flex items-center justify-between gap-2">
         <span className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
